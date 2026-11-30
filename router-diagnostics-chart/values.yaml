@@ -53,10 +53,10 @@ job:
   # pod). Keeps the cluster from accumulating a completed Job/pod per collection.
   ttlSecondsAfterFinished: 3600
   # -- Optional. Maximum seconds the Job may run before Kubernetes terminates its pod and marks
-  # the Job failed (reason `DeadlineExceeded`), so a hung collection fails instead of running
-  # forever. A deadline that is too short kills a legitimate collection before its bundle is
-  # uploaded, and no bundle is produced; raise it if your collection takes longer. Must be a
-  # positive integer. Set to `null` (`--set job.activeDeadlineSeconds=null`) to set no deadline.
+  # the Job failed (reason `DeadlineExceeded`). A deadline that is too short kills a legitimate
+  # collection before its bundle is uploaded and no bundle is produced, raise it if your collection
+  # takes longer. Must be a positive integer. Set to `null` (`--set job.activeDeadlineSeconds=null`)
+  # to set no deadline.
   activeDeadlineSeconds: 600
   serviceAccount:
     # -- Whether the chart creates the Job's ServiceAccount (`router-diagnostics-job`) and the
