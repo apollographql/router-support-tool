@@ -128,12 +128,12 @@ The `router-diagnostics` ServiceAccount is granted two ClusterRoles. One covers 
 ```mermaid
 flowchart TD
     SA["router-diagnostics ServiceAccount, one per namespace"]
-    SA --> RB["RoleBinding, one per namespace"]
-    SA --> CRB["ClusterRoleBinding, one covering every listed namespace"]
-    RB --> NR["ClusterRole: namespaced reads"]
-    CRB --> NDR["ClusterRole: node reads"]
-    NR --> NC["Inside each namespace: pods, logs, workloads"]
-    NDR --> CC["Cluster-wide: list on nodes, get on nodes/stats"]
+    SA -->|bound by| RB["RoleBinding, one per namespace"]
+    SA -->|bound by| CRB["ClusterRoleBinding, one covering every listed namespace"]
+    RB -->|grants| NR["ClusterRole: namespaced reads"]
+    CRB -->|grants| NDR["ClusterRole: node reads"]
+    NR -->|covers| NC["Inside each namespace: pods, logs, workloads"]
+    NDR -->|covers| CC["Cluster-wide: list on nodes, get on nodes/stats"]
 ```
 
 When `diagnostics.enabled` is `true`, the chart:
@@ -142,9 +142,11 @@ When `diagnostics.enabled` is `true`, the chart:
 
 - Creates the `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` and binds the namespaced `ClusterRole` to it with a `RoleBinding` in each namespace in `diagnostics.namespaces`. The node `ClusterRole` is bound with one `ClusterRoleBinding` whose subjects are the ServiceAccount in each of those namespaces because a `RoleBinding` cannot grant cluster-scoped resources. When `diagnostics.namespaces` is empty it uses `config.controllers.supergraph.namespaces`. If both are empty, which means the Operator is cluster-scoped, enabling diagnostics fails the chart render with an error asking for `diagnostics.namespaces`. The ServiceAccount is namespaced and the chart cannot know which namespaces need one. Installs that do not enable diagnostics are unaffected.
 
-- Lets the Operator run collections in each namespace in `diagnostics.namespaces`. In each, the chart creates a `RoleBinding` for the Operator. It allows `create`, `get`, `list`, `watch` and `delete` on Jobs and read access to ServiceAccounts. A `Supergraph` in any other namespace has no `router-diagnostics` ServiceAccount, and the Operator cannot create Jobs there. Its trigger is rejected with reason `ServiceAccountNotFound`.
+- Lets the Operator run collections in each namespace in `diagnostics.namespaces`. In each, the chart creates a `RoleBinding` for the Operator. It allows `create`, `get`, `list`, `watch` and `delete` on Jobs and read access to ServiceAccounts. A `Supergraph` in any other namespace has no `router-diagnostics` ServiceAccount and the Operator can neither create Jobs nor read ServiceAccounts there. Its trigger is rejected with reason `ServiceAccountNotFound`.
 
-- Skips creating the ClusterRoles when `rbac.create` is `false`. Since ClusterRoles are cluster-wide, a second Operator install in the same cluster sets this to reuse the first install's. Each install still creates the ServiceAccounts, the `RoleBinding`s and the node `ClusterRoleBinding` itself. Additionally, the node `ClusterRoleBinding` is cluster-wide. Therefore, it is named after the Helm release to avoid clashing with the other install's.
+- Skips creating the ClusterRoles when `rbac.create` is `false`. ClusterRoles are cluster-wide, therefore, a second Operator install in the same cluster sets this to reuse the first install's. This requires the first install to have enabled diagnostics.
+
+- Creates the ServiceAccounts, the `RoleBinding`s and the node `ClusterRoleBinding` for each install, regardless of what `rbac.create` is. Operator installs in the same cluster therefore need disjoint `diagnostics.namespaces`. An overlapping namespace makes the second install fail.
 
 Storage credentials are provided as in job mode through `diagnostics.storage.existingSecret` or through the ServiceAccount annotations above.
 
@@ -164,7 +166,7 @@ The Job can be monitored by reading the conditions outlined below:
 
 | Condition | `True` means | `False` means |
 | --- | --- | --- |
-| `Accepted` | Diagnostics is enabled and configured, and the ServiceAccount exists. | Diagnostics is not enabled in the Operator (reason `DiagnosticsDisabled`), the `Supergraph` has no `spec.diagnostics` (reason `DiagnosticsNotConfigured`), or the `router-diagnostics` ServiceAccount does not exist in the namespace (reason `ServiceAccountNotFound`). No Job is created. |
+| `Accepted` | Diagnostics is enabled and configured, and the ServiceAccount exists. | Diagnostics is not enabled in the Operator (reason `DiagnosticsDisabled`), the `Supergraph` has no `spec.diagnostics` (reason `DiagnosticsNotConfigured`), or the `router-diagnostics` ServiceAccount cannot be found or read in the namespace (reason `ServiceAccountNotFound`, with the API error in the `message`). No Job is created. |
 | `JobCreated` | The Operator created the Job. | Creating the Job failed, for example because the API server is unavailable or a Job with that name already exists (reason `JobCreateFailed`, with the error in the `message`). |
 | `Complete` | The Job completed and the upload exited successfully as defined by `specs/storage/object_storage.md`. | The Job or its upload failed, or the Job ran longer than `activeDeadlineSeconds` (reason `JobFailed`). The `message` carries the failure reason from the Job's pod. |
 
