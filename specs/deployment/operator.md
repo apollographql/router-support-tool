@@ -126,7 +126,9 @@ When `diagnostics.enabled` is `true`, the chart:
 
 - Creates the `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` and binds the namespaced `ClusterRole` to it with a `RoleBinding` in each namespace in `diagnostics.namespaces`. The node `ClusterRole` is bound with one `ClusterRoleBinding` whose subjects are the ServiceAccount in each of those namespaces because a `RoleBinding` cannot grant cluster-scoped resources. When `diagnostics.namespaces` is empty it uses `config.controllers.supergraph.namespaces`. If both are empty, the chart fails to render with an error asking for `diagnostics.namespaces`.
 
-- Gives the Operator `create`, `get`, `list`, `watch` and `delete` on Jobs and read access to ServiceAccounts in those namespaces.
+- Lets the Operator run collections in each namespace in `diagnostics.namespaces`. In each, a `RoleBinding` gives the Operator `create`, `get`, `list`, `watch` and `delete` on Jobs and read access to ServiceAccounts. A `Supergraph` in any other namespace has no `router-diagnostics` ServiceAccount and the Operator cannot create Jobs there and its trigger is rejected with reason `ServiceAccountNotFound`.
+
+- Skips creating the ClusterRoles, the `ClusterRoleBinding`, and the ServiceAccounts when `rbac.create` is `false`. This is for the case when a second Operator is installed in the same cluster. A second Operator install in the same cluster sets it so that it reuses those from the first install.
 
 Storage credentials are provided as in job mode through `diagnostics.storage.existingSecret` or through the ServiceAccount annotations above.
 
