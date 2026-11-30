@@ -47,4 +47,16 @@ Every field this file actually specifies, for a `mode: job` install:
 }
 ```
 
-A `mode: local` install omits `sidecar_injection_disabled` (it only applies to the Job path). A `mode: operator` bundle also has `supergraph` and `metrics_enabled`.
+A `mode: local` install omits `sidecar_injection_disabled` (it only applies to the Job path). A `mode: operator` bundle also has `supergraph` and `metrics_enabled`:
+
+```json
+{
+  "version": "0.4.0",
+  "mode": "operator",
+  "namespace": "apollo",
+  "sidecar_injection_disabled": true,
+  "supergraph": "my-supergraph",
+  "metrics_enabled": true,
+  "troubleshoot_version": "0.134.3"
+}
+```
