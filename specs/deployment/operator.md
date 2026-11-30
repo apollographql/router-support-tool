@@ -22,7 +22,6 @@ spec:
       s3:
         region: us-east-1
       existingSecret: ""
-    collectNodeMetrics: true
     logs:
       maxAge: 2h
       maxLines: 10000
@@ -33,13 +32,13 @@ spec:
       podLabels: {}
 ```
 
-Each field has the same meaning and default as the `router-diagnostics-chart` value it mirrors, except `activeDeadlineSeconds`, which has no chart equivalent. It is the longest a collection may run, mapped to the Job's `activeDeadlineSeconds`, and defaults to `600` (10 minutes). A Job that exceeds it is stopped and fails (see [Monitoring the Job](#monitoring-the-job)). To allow more time, for example for a router with many pods, set a larger value in `spec.diagnostics.activeDeadlineSeconds`.
+Each field has the same meaning and default as the `router-diagnostics-chart` value it mirrors.
 
 Collecting a support bundle never rolls the router's pods. Neither editing `spec.diagnostics` nor setting the trigger annotation changes the router's Deployment or its pod template.
 
 ## Collecting a support bundle
 
-A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation on the `Supergraph`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). The Operator records the last value it handled in `status.diagnostics.trigger`. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted.
+A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation on the `Supergraph`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. To know which value a result belongs to, compare `status.diagnostics.trigger` with the annotation. The Operator records the last value it handled in `status.diagnostics.trigger`. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted.
 
 1. The cluster administrator enables diagnostics in the Operator's Helm values. Support bundle collection is off by default because it needs permissions the Operator does not otherwise hold.
 
@@ -51,7 +50,7 @@ A support bundle collection is triggered by setting the `apollographql.com/colle
 
    Setting `diagnostics.enabled` to `true` does three things:
 
-   - It creates the `router-diagnostics` ServiceAccount and a read-only role bound to it, in the namespaces the Operator watches. The Job runs as this ServiceAccount.
+   - It creates the `router-diagnostics` ServiceAccount and read-only ClusterRoles bound to it, in the namespaces the Operator watches. The Job runs as this ServiceAccount.
    - It gives the Operator permission to create and manage Jobs in those namespaces.
    - It turns on the Operator's handling of the trigger annotation. While it is `false`, setting the annotation is rejected with reason `DiagnosticsDisabled`.
 
@@ -66,7 +65,7 @@ A support bundle collection is triggered by setting the `apollographql.com/colle
      apollographql.com/collect-diagnostics="$(date +%s)" --overwrite
    ```
 
-4. When the Operator sees a new annotation value, it creates a Job in the `Supergraph`'s namespace. The Job is named `router-diagnostics-<supergraph>-<suffix>` where `<supergraph>` is the `Supergraph`'s `metadata.name` and `<suffix>` is a hash of the annotation value. The Operator passes the Job the values the base spec needs as environment variables (see [How the Job is configured](#how-the-job-is-configured)).
+4. When the Operator sees a new annotation value, it creates a Job in the `Supergraph`'s namespace. The Job is named `router-diagnostics-<supergraph>-<suffix>`. `<suffix>` is the first 8 hex characters of the SHA-256 of `<supergraph>/<annotation value>` and `<supergraph>` is the `Supergraph`'s `metadata.name` truncated to 35 characters, so the name never exceeds Kubernetes' 63-character limit. `status.diagnostics.jobName` reports the actual name. The Operator passes the Job the values the base spec needs as environment variables (see [How the Job is configured](#how-the-job-is-configured)).
 
 5. The Job runs the `mode: job` image with a few additions (see [Job image](#job-image)). The Job's command renders `router-diagnostics-chart` to produce the SupportBundle spec. It then collects the spec, redacts it, and uploads the bundle (the same as in job mode).
 
@@ -88,6 +87,11 @@ The Operator works out the values the base spec needs, the same ones a customer 
 | `selector` | `apollographql.com/supergraph=<Supergraph metadata.name>`. This matches what the Operator labels the router's pods and ConfigMaps with. |
 | `metricsPort` | The `Supergraph`'s `spec.networking.metricsPort`. When it is unset the router's Prometheus exporter is disabled and the value is omitted. |
 | `logs.*` | From `spec.diagnostics.logs` |
+| `job.storage.*` | From `spec.diagnostics.storage` (`specs/storage/object_storage.md`) |
+| `job.collectNodeMetrics` | Always `true` |
+| `mode` | `operator` |
+| `supergraph` | The `Supergraph`'s `metadata.name` |
+| `metrics_enabled` | `true` when `spec.networking.metricsPort` is set, otherwise `false` |
 
 ## Job image
 
@@ -106,7 +110,7 @@ diagnostics:
 
 ## Permissions
 
-The Job runs as a dedicated, read-only ServiceAccount named `router-diagnostics`, in the `Supergraph`'s namespace. The Operator's Helm chart creates the ServiceAccount and its permissions when diagnostics is enabled:
+To avoid giving the Job more access than it needs, the Job runs as a dedicated, read-only ServiceAccount named `router-diagnostics` in the `Supergraph`'s namespace, not as the Operator's own ServiceAccount. The Operator's Helm chart creates the ServiceAccount and its permissions when diagnostics is enabled:
 
 ```yaml
 diagnostics:
@@ -118,13 +122,11 @@ diagnostics:
 
 When `diagnostics.enabled` is `true`, the chart:
 
-- Creates a `ClusterRole` with the read permissions the base spec needs (`specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount).
+- Creates two `ClusterRole`s. One holds the namespaced read permissions the base spec needs (`specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount). The other holds the cluster-scoped node reads, `nodes` list and `nodes/stats` get (`specs/deployment/on-demand-collection.md` → Kubelet stats RBAC).
 
-- Creates the `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` and binds the `ClusterRole` to it with a `RoleBinding`, in each namespace in `diagnostics.namespaces`. When `diagnostics.namespaces` is empty it uses `config.controllers.supergraph.namespaces`. If both are empty, the chart fails to render with an error asking for `diagnostics.namespaces`.
+- Creates the `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` and binds the namespaced `ClusterRole` to it with a `RoleBinding` in each namespace in `diagnostics.namespaces`. The node `ClusterRole` is bound with one `ClusterRoleBinding` whose subjects are the ServiceAccount in each of those namespaces because a `RoleBinding` cannot grant cluster-scoped resources. When `diagnostics.namespaces` is empty it uses `config.controllers.supergraph.namespaces`. If both are empty, the chart fails to render with an error asking for `diagnostics.namespaces`.
 
 - Gives the Operator `create`, `get`, `list`, `watch` and `delete` on Jobs and read access to ServiceAccounts in those namespaces.
-
-The chart creates the ServiceAccount and Roles itself.
 
 Storage credentials are provided as in job mode through `diagnostics.storage.existingSecret` or through the ServiceAccount annotations above.
 
@@ -188,7 +190,7 @@ stateDiagram-v2
 ```
 
 ### Example 4. A trigger arrives while a collection is running
-The Operator runs one collection per `Supergraph` at a time. A new annotation value that arrives while a collection is running waits for it to finish before collecting. If several values arrive, only the latest is collected. While a value is waiting, the Operator emits an Event on the `Supergraph` saying which collection it is waiting for.
+The Operator runs one collection per `Supergraph` at a time. A new annotation value that arrives while a collection is running waits for it to finish before collecting. If several values arrive, only the latest is collected. The values it replaces are never collected and never appear in `status.diagnostics`. While a value is waiting, the Operator emits an Event on the `Supergraph` saying which collection it is waiting for.
 
 ```mermaid
 stateDiagram-v2
