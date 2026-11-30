@@ -40,6 +40,7 @@ jobs:
             testing/chainsaw/official-chart
             testing/chainsaw/official-chart-metrics-no-servicemonitor
             testing/chainsaw/job-mode-rbac
+            testing/chainsaw/job-mode-active-deadline
             testing/chainsaw/job-storage-credentials
 
       - name: Upload bundle for inspection
@@ -80,6 +81,7 @@ jobs:
           CHAINSAW_TEST_DIRS: >-
             testing/chainsaw/official-chart
             testing/chainsaw/job-mode-rbac
+            testing/chainsaw/job-mode-active-deadline
             testing/chainsaw/job-storage-credentials
           HELM_VERSION: ${{ matrix.helm_version }}
 

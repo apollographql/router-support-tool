@@ -13,6 +13,7 @@ collected bundle — real collection, real redaction, not just a rendered spec.
 - **`official-chart/`**, **`raw-manifest/`**, **`multi-release/`**, **`official-chart-metrics-no-servicemonitor/`**
   — one test directory per deployment-tier/scenario combination, each with its own
   `chainsaw-test.yaml`.
+- **`job-mode-rbac/`**, **`job-storage-credentials/`**, **`job-mode-active-deadline/`** — render and apply the `mode: job` chart without running a collection, asserting on the objects it creates.
 - **`scripts/`** — the `verify_*.sh` scripts each test's last step runs against the extracted
   bundle, plus shared helpers (`wait_for_metrics.sh`,
   `assert_host_collector_diagnostics_redacted.sh`) used by more than one of them.
