@@ -13,8 +13,15 @@ installed_version=$(helm plugin list | awk '$1 == "unittest" { print $2 }')
 if [ "$installed_version" != "${HELM_UNITTEST_VERSION#v}" ]; then
   [ -z "$installed_version" ] || helm plugin uninstall unittest
 
+  install_flags=()
+  # Helm 4 verifies plugin signatures by default, but a plugin installed from a git URL has
+  # nothing to verify against so the install fails without this.
+  if [[ "$(helm version --short)" == v4.* ]]; then
+    install_flags+=(--verify=false)
+  fi
+
   helm plugin install https://github.com/helm-unittest/helm-unittest.git \
-    --version "$HELM_UNITTEST_VERSION"
+    --version "$HELM_UNITTEST_VERSION" "${install_flags[@]}"
 fi
 
 helm unittest "$CHART_PATH"
