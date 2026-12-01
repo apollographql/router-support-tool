@@ -1,0 +1,98 @@
+# Asserts metricsPort reaches the router-metrics collector's script
+# and that the script falls back to 9090 when it is unset.
+# Run with: mise run test-chart
+suite: router-metrics port
+templates:
+  - base-spec-configmap.yaml
+set:
+  namespace: ci-test
+tests:
+  - it: defaults the router-metrics port to 9090 when metricsPort is unset (local mode)
+    set:
+      mode: local
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9090'$
+
+  - it: defaults the router-metrics port to 9090 when metricsPort is unset (job mode)
+    set:
+      mode: job
+      job:
+        image:
+          repository: ci-placeholder
+          tag: v0.0.0
+        storage:
+          provider: s3
+          bucket: ci-test
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9090'$
+
+  - it: passes metricsPort to the router-metrics script (official chart, local mode)
+    set:
+      mode: local
+      metricsPort: 9091
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9091'$
+      # The set port replaces the default rather than sitting beside it.
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9090'$
+
+  - it: passes metricsPort to the router-metrics script (official chart, job mode)
+    set:
+      mode: job
+      metricsPort: 9091
+      job:
+        image:
+          repository: ci-placeholder
+          tag: v0.0.0
+        storage:
+          provider: s3
+          bucket: ci-test
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9091'$
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9090'$
+
+  - it: passes metricsPort to the router-metrics script (raw manifest, local mode)
+    set:
+      mode: local
+      metricsPort: 9091
+      selector: app=hello-world
+      configMapName: hello-world-config
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9091'$
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9090'$
+
+  - it: passes metricsPort to the router-metrics script (raw manifest, job mode)
+    set:
+      mode: job
+      metricsPort: 9091
+      selector: app=hello-world
+      configMapName: hello-world-config
+      job:
+        image:
+          repository: ci-placeholder
+          tag: v0.0.0
+        storage:
+          provider: s3
+          bucket: ci-test
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9091'$
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9090'$
