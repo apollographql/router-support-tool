@@ -1,0 +1,89 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: job-mode-active-deadline
+spec:
+  concurrent: false
+  timeouts:
+    assert: 90s
+  steps:
+    - try:
+        - script:
+            # Checks the chart's default (600) and the `activeDeadlineSeconds=null` opt-out by rendering the
+            # chart only. Nothing is installed.
+            timeout: 30s
+            content: |
+              RENDERED=$(mise exec "helm@$HELM_VERSION" -- helm template router-diagnostics ../../../router-diagnostics-chart \
+                --set namespace=ci-test --set mode=job \
+                --set job.storage.provider=s3 --set job.storage.bucket=ci-test)
+              echo "$RENDERED" | grep -qx '  activeDeadlineSeconds: 600' \
+                || { echo "FAIL: expected the default Job to render activeDeadlineSeconds: 600" >&2; exit 1; }
+
+              if mise exec "helm@$HELM_VERSION" -- helm template router-diagnostics ../../../router-diagnostics-chart \
+                --set namespace=ci-test --set mode=job --set job.activeDeadlineSeconds=null \
+                --set job.storage.provider=s3 --set job.storage.bucket=ci-test | grep -q activeDeadlineSeconds; then
+                echo "FAIL: expected job.activeDeadlineSeconds=null to render no deadline" >&2
+                exit 1
+              fi
+    - try:
+        - script:
+            # Two installs into separate namespaces with the same image that can never
+            # start. The first has a 5 second deadline, the second an hour. The deadline
+            # covers the Job's whole run, not only a running container, so the pod that
+            # never starts is enough to stand in for a collection that never finishes.
+            timeout: 90s
+            content: |
+              kubectl create namespace "$OK_NAMESPACE"
+
+              FLAGS="--set mode=job --set job.collectNodeMetrics=false --set job.image.repository=ci-placeholder --set job.image.tag=v0.0.0 --set job.storage.provider=s3 --set job.storage.bucket=ci-test"
+
+              mise exec "helm@$HELM_VERSION" -- helm install router-diagnostics-exceeded ../../../router-diagnostics-chart \
+                -n "$NAMESPACE" --set namespace="$NAMESPACE" --set job.activeDeadlineSeconds=5 $FLAGS
+
+              mise exec "helm@$HELM_VERSION" -- helm install router-diagnostics-within ../../../router-diagnostics-chart \
+                -n "$OK_NAMESPACE" --set namespace="$OK_NAMESPACE" --set job.activeDeadlineSeconds=3600 $FLAGS
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: OK_NAMESPACE
+                value: (join('-', [$namespace, 'within']))
+        - assert:
+            # The Job fails with DeadlineExceeded and does not hang.
+            resource:
+              apiVersion: batch/v1
+              kind: Job
+              metadata:
+                name: router-diagnostics-job-1
+              spec:
+                activeDeadlineSeconds: 5
+              status:
+                (conditions[?type == 'Failed'].reason): [DeadlineExceeded]
+        - script:
+            # The deadline is past in the first namespace, so the same time has passed here.
+            # The Job with the hour-long deadline must not have been failed by it.
+            timeout: 30s
+            content: |
+              sleep 10
+              REASONS=$(kubectl get job router-diagnostics-job-1 -n "$OK_NAMESPACE" \
+                -o jsonpath="{.status.conditions[?(@.type=='Failed')].reason}")
+              if [ -n "$REASONS" ]; then
+                echo "FAIL: the Job with a 3600 second deadline failed with: $REASONS" >&2
+                exit 1
+              fi
+              DEADLINE=$(kubectl get job router-diagnostics-job-1 -n "$OK_NAMESPACE" -o jsonpath='{.spec.activeDeadlineSeconds}')
+              [ "$DEADLINE" = "3600" ] || { echo "FAIL: expected activeDeadlineSeconds 3600, got '$DEADLINE'" >&2; exit 1; }
+            env:
+              - name: OK_NAMESPACE
+                value: (join('-', [$namespace, 'within']))
+      finally:
+        - script:
+            timeout: 60s
+            content: |
+              mise exec "helm@$HELM_VERSION" -- helm uninstall router-diagnostics-exceeded -n "$NAMESPACE" || true
+              mise exec "helm@$HELM_VERSION" -- helm uninstall router-diagnostics-within -n "$OK_NAMESPACE" || true
+              kubectl delete namespace "$OK_NAMESPACE" --ignore-not-found
+            env:
+              - name: NAMESPACE
+                value: ($namespace)
+              - name: OK_NAMESPACE
+                value: (join('-', [$namespace, 'within']))
