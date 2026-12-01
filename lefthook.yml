@@ -10,9 +10,9 @@ pre-commit:
     helm-lint:
       glob: "router-diagnostics-chart/**"
       run: mise run helm-lint
-    test-storage-credentials:
+    test-chart:
       glob: "router-diagnostics-chart/**"
-      run: mise run test-storage-credentials
+      run: mise run test-chart
 
 pre-push:
   commands:

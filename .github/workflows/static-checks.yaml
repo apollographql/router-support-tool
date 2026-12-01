@@ -55,7 +55,7 @@ jobs:
       matrix:
         # We support both Helm 3 and Helm 4 and test them explicitly here independent of
         # whatever single version mise.toml has pinned.
-        helm_version: ["3.17.3", "4.3.0"]
+        helm_version: ["3.22.1", "4.3.0"]
         mode: [job, local]
         tier: [official-chart, raw-manifest]
     steps:
@@ -103,8 +103,8 @@ jobs:
       - name: Validate rendered manifests against Kubernetes schema
         run: kubeconform -strict -summary rendered.yaml
 
-  test_storage_credentials:
-    name: "job.storage Credential Wiring"
+  test_chart:
+    name: "Chart Unit Tests"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -113,21 +113,8 @@ jobs:
       - name: Install mise tools
         uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518 # v4.2.5
 
-      - name: Run test-storage-credentials
-        run: mise run test-storage-credentials
-
-  test_service_account:
-    name: "job.serviceAccount.name Rendering"
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-
-      - name: Install mise tools
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518 # v4.2.5
-
-      - name: Run test-service-account
-        run: mise run test-service-account
+      - name: Run test-chart
+        run: mise run test-chart
 
   # Spec linting against the pinned troubleshoot.sh version, across both Helm major
   # versions we support — same reasoning as the helm_lint job above.
@@ -139,7 +126,7 @@ jobs:
       matrix:
         # We support both Helm 3 and Helm 4 and test them explicitly here independent of
         # whatever single version mise.toml has pinned.
-        helm_version: ["3.17.3", "4.3.0"]
+        helm_version: ["3.22.1", "4.3.0"]
     steps:
       - name: Checkout Code
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0

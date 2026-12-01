@@ -132,6 +132,10 @@ Rendering never contacts a cluster, which is what ArgoCD and similar GitOps tool
 
 The script's explanation lines are checked the same way, without a cluster: the rendered script runs against stubbed `kubectl`/`curl` for each case in `specs/collection/base_spec.md` → Per-pod metrics collection, in both modes.
 
+#### Chart unit tests
+
+[helm-unittest](https://github.com/helm-unittest/helm-unittest) suites in `router-diagnostics-chart/tests/` assert on the rendered chart, covering what a successful `helm template` alone doesn't show. They run on the Helm version `mise.toml` pins.
+
 #### Spec linting across troubleshoot.sh versions
 
 Run `support-bundle lint` against the rendered spec once per troubleshoot.sh version in scope — a matrix of pinned `support-bundle` binaries (the declared floor, a current release), each linting the same rendered spec.

@@ -54,7 +54,7 @@ mise install
 mise exec -- lefthook install
 ```
 
-`git commit` then runs the fast, local-only checks (`check-ghafmt`, `generate-helm-docs`, `helm-lint`, `test-storage-credentials`) against whatever you changed, and `git push` additionally runs `spec-lint`. CI runs all checks regardless, as the backstop for a skipped or bypassed hook, go to `.github/workflows/static-checks.yaml` for the full set. Run `mise tasks` to see every available task with a description.
+`git commit` then runs the fast, local-only checks (`check-ghafmt`, `generate-helm-docs`, `helm-lint`, `test-chart`) against whatever you changed, and `git push` additionally runs `spec-lint`. CI runs all checks regardless, as the backstop for a skipped or bypassed hook, go to `.github/workflows/static-checks.yaml` for the full set. Run `mise tasks` to see every available task with a description.
 
 ## Running the Chainsaw integration tests
 

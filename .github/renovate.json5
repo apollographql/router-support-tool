@@ -61,6 +61,18 @@
       datasourceTemplate: 'github-releases',
       extractVersionTemplate: '^v(?<version>.*)$',
     },
+    {
+      customType: 'regex',
+      description: "mise-tasks/test-chart pins the helm-unittest plugin it installs for the chart unit tests. Bumping it is a deliberate change, tested before merging.",
+      managerFilePatterns: [
+        '/^mise-tasks/test-chart$/',
+      ],
+      matchStrings: [
+        'HELM_UNITTEST_VERSION="(?<currentValue>[^"]+)"',
+      ],
+      depNameTemplate: 'helm-unittest/helm-unittest',
+      datasourceTemplate: 'github-releases',
+    },
   ],
   packageRules: [
     {
