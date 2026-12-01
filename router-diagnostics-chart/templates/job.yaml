@@ -20,6 +20,9 @@ metadata:
     helm.sh/resource-policy: keep
 spec:
   backoffLimit: 0
+  {{- if not (kindIs "invalid" .Values.job.activeDeadlineSeconds) }}
+  activeDeadlineSeconds: {{ .Values.job.activeDeadlineSeconds | int64 }}
+  {{- end }}
   ttlSecondsAfterFinished: {{ .Values.job.ttlSecondsAfterFinished | default 3600 }}
   template:
     metadata:
