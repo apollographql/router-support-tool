@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Run the router-diagnostics-chart helm-unittest suites (tests/*_test.yaml) against the rendered chart"
+
+set -euo pipefail
+
+CHART_PATH="router-diagnostics-chart"
+HELM_UNITTEST_VERSION="v1.3.0"
+
+installed_version=$(helm plugin list | awk '$1 == "unittest" { print $2 }')
+
+# helm-unittest's git tags have a leading "v" but `helm plugin list` reports
+# the version without it so we strip it before we compare.
+if [ "$installed_version" != "${HELM_UNITTEST_VERSION#v}" ]; then
+  [ -z "$installed_version" ] || helm plugin uninstall unittest
+
+  helm plugin install https://github.com/helm-unittest/helm-unittest.git \
+    --version "$HELM_UNITTEST_VERSION"
+fi
+
+helm unittest "$CHART_PATH"
