@@ -31,6 +31,11 @@ jobs:
         with:
           config: testing/kind-config.yaml
 
+      - name: DEBUG kubectl outside mise run
+        run: |
+          echo "DEBUG outside mise run: kubectl=$(command -v kubectl)"
+          kubectl version --client
+
       - name: Run Chainsaw tests
         run: mise run e2e-chainsaw
         env:
