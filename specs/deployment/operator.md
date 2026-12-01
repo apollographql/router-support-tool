@@ -34,11 +34,11 @@ spec:
 
 Each field has the same meaning and default as the `router-diagnostics-chart` value it mirrors.
 
-Collecting a support bundle never rolls the router's pods. Neither editing `spec.diagnostics` nor setting the trigger annotation changes the router's Deployment or its pod template.
+Storage credentials come from `spec.diagnostics.storage.existingSecret`, or from annotations on the `router-diagnostics` ServiceAccount set through `diagnostics.serviceAccount.annotations` in the Operator's Helm values (see [Permissions](#permissions)). See `specs/storage/object_storage.md` → Credentials.
 
 ## Collecting a support bundle
 
-A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation in the `Supergraph`'s `metadata.annotations`. This is not `spec.annotations`, which the Operator copies to the resources it creates. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. To know which value a result belongs to, compare `status.diagnostics.trigger` with the annotation. The Operator records the last value it handled in `status.diagnostics.trigger`. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted.
+A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation in the `Supergraph`'s `metadata.annotations`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. The Operator records the last value it handled in `status.diagnostics.trigger`. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted. Collecting a support bundle never rolls the router’s pods. Neither editing `spec.diagnostics` nor setting the trigger annotation changes the router’s Deployment or its pod template.
 
 1. The cluster administrator enables diagnostics in the Operator's Helm values. Support bundle collection is off by default because it needs permissions the Operator does not otherwise hold.
 
@@ -51,7 +51,7 @@ A support bundle collection is triggered by setting the `apollographql.com/colle
    Setting `diagnostics.enabled` to `true` does three things:
 
    - It creates the `router-diagnostics` ServiceAccount and read-only ClusterRoles bound to it, in each namespace in `diagnostics.namespaces` (by default, the namespaces the Operator watches for `Supergraph`s). The Job runs as this ServiceAccount.
-   - It gives the Operator permission to create and manage Jobs in each of those namespaces.
+   - It gives the Operator permission to create and manage Jobs and to read ServiceAccounts in the namespaces it watches for `Supergraph`s.
    - It tells the Operator that diagnostics is enabled. While it is `false`, the Operator does not create Jobs and a new annotation value is rejected with reason `DiagnosticsDisabled`.
 
    See [Permissions](#permissions) for more details.
@@ -138,17 +138,16 @@ flowchart TD
 
 When `diagnostics.enabled` is `true`, the chart:
 
-- Creates the two `ClusterRole`s shown above. One holds the namespaced read permissions the base spec needs (`specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount). The other holds the cluster-scoped node reads, `list` on `nodes` and `get` on `nodes/stats` (`specs/deployment/on-demand-collection.md` → Kubelet stats RBAC).
+- Creates the two `ClusterRole`s shown above: one for the namespaced reads the base spec needs, one for the node reads (`list` on `nodes`, `get` on `nodes/stats`). See `specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount and Kubelet stats RBAC.
+- Creates a `router-diagnostics` ServiceAccount, with `diagnostics.serviceAccount.annotations`, in each namespace in `diagnostics.namespaces`. It binds the namespaced `ClusterRole` with a `RoleBinding` per namespace and the node `ClusterRole` with one `ClusterRoleBinding`.
+- Adds rules to the Operator's existing Supergraph `ClusterRole` so it can create and manage Jobs and read ServiceAccounts.
 
-- Creates the `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` and binds the namespaced `ClusterRole` to it with a `RoleBinding` in each namespace in `diagnostics.namespaces`. The node `ClusterRole` is bound with one `ClusterRoleBinding` whose subjects are the ServiceAccount in each of those namespaces because a `RoleBinding` cannot grant cluster-scoped resources. When `diagnostics.namespaces` is empty it uses `config.controllers.supergraph.namespaces`. If both are empty, which means the Operator is cluster-scoped, enabling diagnostics fails the chart render with an error asking for `diagnostics.namespaces`. The ServiceAccount is namespaced and the chart cannot know which namespaces need one. Installs that do not enable diagnostics are unaffected.
+`diagnostics.namespaces` defaults to `config.controllers.supergraph.namespaces`. If both are empty (a cluster-scoped Operator), enabling diagnostics fails the chart render and asks for `diagnostics.namespaces`.
 
-- Lets the Operator run collections in each namespace in `diagnostics.namespaces`. In each, the chart creates a `RoleBinding` for the Operator. It allows `create`, `get`, `list`, `watch` and `delete` on Jobs and read access to ServiceAccounts. A `Supergraph` in any other namespace has no `router-diagnostics` ServiceAccount and the Operator can neither create Jobs nor read ServiceAccounts there. Its trigger is rejected with reason `ServiceAccountNotFound`.
+When more than one Operator is installed in a cluster:
 
-- Skips creating the ClusterRoles when `rbac.create` is `false`. ClusterRoles are cluster-wide, therefore, a second Operator install in the same cluster sets this to reuse the first install's. This requires the first install to have enabled diagnostics.
-
-- Creates the ServiceAccounts, the `RoleBinding`s and the node `ClusterRoleBinding` for each install, regardless of what `rbac.create` is. Operator installs in the same cluster therefore need disjoint `diagnostics.namespaces`. An overlapping namespace makes the second install fail.
-
-Storage credentials are provided as in job mode through `diagnostics.storage.existingSecret` or through the ServiceAccount annotations above.
+- The ClusterRoles are cluster-wide, therefore, a second install sets `rbac.create: false` to reuse the first install's. The first install must have enabled diagnostics.
+- The ServiceAccounts, `RoleBinding`s and node `ClusterRoleBinding` are created per install regardless of what `rbac.create` is. Therefore, installs need disjoint `diagnostics.namespaces`. An overlap makes the second install fail.
 
 ## Monitoring the Job
 
@@ -166,7 +165,7 @@ The Job can be monitored by reading the conditions outlined below:
 
 | Condition | `True` means | `False` means |
 | --- | --- | --- |
-| `Accepted` | Diagnostics is enabled and configured, and the ServiceAccount exists. | Diagnostics is not enabled in the Operator (reason `DiagnosticsDisabled`), the `Supergraph` has no `spec.diagnostics` (reason `DiagnosticsNotConfigured`), or the `router-diagnostics` ServiceAccount cannot be found or read in the namespace (reason `ServiceAccountNotFound`, with the API error in the `message`). No Job is created. |
+| `Accepted` | Diagnostics is enabled and configured, and the ServiceAccount exists. | Diagnostics is not enabled in the Operator (reason `DiagnosticsDisabled`), the `Supergraph` has no `spec.diagnostics` (reason `DiagnosticsNotConfigured`), or the `router-diagnostics` ServiceAccount cannot be found or read in the namespace, for example because the namespace is not in `diagnostics.namespaces` (reason `ServiceAccountUnavailable`, with the API error in the `message`). No Job is created. |
 | `JobCreated` | The Operator created the Job. | Creating the Job failed, for example because the API server is unavailable or a Job with that name already exists (reason `JobCreateFailed`, with the error in the `message`). |
 | `Complete` | The Job completed and the upload exited successfully as defined by `specs/storage/object_storage.md`. | The Job or its upload failed, or the Job ran longer than `activeDeadlineSeconds` (reason `JobFailed`). The `message` carries the failure reason from the Job's pod. |
 
@@ -192,7 +191,7 @@ No Job is created when the trigger is not accepted, or when creating the Job fai
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> NotAccepted: annotation set to a new value, Accepted=False, reason DiagnosticsDisabled, DiagnosticsNotConfigured or ServiceAccountNotFound
+    [*] --> NotAccepted: annotation set to a new value, Accepted=False, reason DiagnosticsDisabled, DiagnosticsNotConfigured or ServiceAccountUnavailable
     [*] --> Accepted: annotation set to a new value, Accepted=True
     Accepted --> CreateFailed: Job creation fails, JobCreated=False, reason JobCreateFailed
     NotAccepted --> [*]: never retried
