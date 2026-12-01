@@ -134,7 +134,7 @@ The script's explanation lines are checked the same way, without a cluster: the 
 
 #### Chart unit tests
 
-[helm-unittest](https://github.com/helm-unittest/helm-unittest) suites in `router-diagnostics-chart/tests/` assert on the rendered chart, covering what a successful `helm template` alone doesn't show. They run on the Helm version `mise.toml` pins.
+[helm-unittest](https://github.com/helm-unittest/helm-unittest) suites in `router-diagnostics-chart/tests/` assert on the rendered chart, covering what a successful `helm template` alone doesn't show. They run once per Helm major version in scope, the same matrix as chart rendering. Helm 4 verifies plugin signatures by default which a plugin installed from a git URL cannot satisfy. Therefore, the Helm 4 install passes `--verify=false`.
 
 #### Spec linting across troubleshoot.sh versions
 
