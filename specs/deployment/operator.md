@@ -38,7 +38,11 @@ Storage credentials come from `spec.diagnostics.storage.existingSecret`, or from
 
 ## Collecting a support bundle
 
-A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation in the `Supergraph`'s `metadata.annotations`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. The Operator records the last value it handled in `status.diagnostics.trigger`. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted. Collecting a support bundle never rolls the router’s pods. Neither editing `spec.diagnostics` nor setting the trigger annotation changes the router’s Deployment or its pod template.
+A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation in the `Supergraph`'s `metadata.annotations`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. The Operator records the last value it handled in `status.diagnostics.trigger`nand `status.diagnostics` holds only the most recent trigger. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted.
+
+Since the annotation is the trigger, set it with `kubectl annotate`, rather than keeping it in a manifest that is re-applied. A `Supergraph` that is deleted and recreated with the annotation still set loses its `status`, and therefore, the Operator treats the value as new and collects once more.
+
+Collecting a support bundle never rolls the router's pods. Neither editing `spec.diagnostics` nor setting the trigger annotation changes the router's Deployment or its pod template.
 
 1. The cluster administrator enables diagnostics in the Operator's Helm values. Support bundle collection is off by default because it needs permissions the Operator does not otherwise hold.
 
