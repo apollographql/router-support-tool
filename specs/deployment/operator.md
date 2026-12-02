@@ -115,7 +115,7 @@ diagnostics:
 
 ## Permissions
 
-To avoid giving the Job more access than it needs, the Job runs as a dedicated, read-only ServiceAccount named `router-diagnostics` in the `Supergraph`'s namespace, not as the Operator's own ServiceAccount. The Operator's Helm chart creates the ServiceAccount and its permissions when diagnostics is enabled:
+To avoid giving the Job more access than it needs, the Job runs as a dedicated, read-only ServiceAccount named `router-diagnostics` in the `Supergraph`'s namespace. The Operator's Helm chart creates the ServiceAccount and its permissions when diagnostics is enabled:
 
 ```yaml
 diagnostics:
@@ -123,35 +123,30 @@ diagnostics:
   namespaces: []        # defaults to config.controllers.supergraph.namespaces. Required when that is also empty (cluster-scoped Operator).
   serviceAccount:
     annotations: {}     # added to the router-diagnostics ServiceAccount for IRSA / Workload Identity. See specs/storage/object_storage.md → Credentials.
-rbac:
-  create: true          # existing Operator chart value. Set to false for a second Operator install to reuse the first install's ClusterRoles.
 ```
 
-The `router-diagnostics` ServiceAccount is granted two ClusterRoles. One covers objects inside a router's namespace and is bound per namespace. The other covers cluster-scoped node reads and needs a `ClusterRoleBinding`.
+`diagnostics.namespaces` defaults to `config.controllers.supergraph.namespaces`. If both are empty (a cluster-scoped Operator), enabling diagnostics fails the chart render and asks for `diagnostics.namespaces`. If more than one Operator is installed in a cluster, their `diagnostics.namespaces` must not overlap. An overlap makes the second install fail.
+
+When `diagnostics.enabled` is `true`, the chart creates a `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` in each namespace in `diagnostics.namespaces` and it creates three ClusterRoles. `rbac.create` does not affect them. See the diagram below for how they are bound.
+
+- The namespaced-reads role is granted to the `router-diagnostics` ServiceAccount. It covers the reads the base spec needs inside a router's namespace and is bound per namespace. See `specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount. [1]
+- The node-reads role is granted to the `router-diagnostics` ServiceAccount. It covers `list` on `nodes` and `get` on `nodes/stats`, which are cluster-scoped, so it needs a `ClusterRoleBinding`. See `specs/deployment/on-demand-collection.md` → Kubelet stats RBAC. [2]
+- The Operator role is granted to the Operator's ServiceAccount in the namespaces it watches for `Supergraph`s. It lets the Operator create and manage Jobs and read ServiceAccounts. [3]
 
 ```mermaid
 flowchart TD
     SA["router-diagnostics ServiceAccount, one per namespace"]
     SA -->|bound by| RB["RoleBinding, one per namespace"]
     SA -->|bound by| CRB["ClusterRoleBinding, one covering every listed namespace"]
-    RB -->|grants| NR["ClusterRole: namespaced reads"]
-    CRB -->|grants| NDR["ClusterRole: node reads"]
+    RB -->|grants| NR["[1] ClusterRole apollo-operator-#lt;operator-namespace#gt;:diagnostics-namespace"]
+    CRB -->|grants| NDR["[2] ClusterRole apollo-operator-#lt;operator-namespace#gt;:diagnostics-nodes"]
     NR -->|covers| NC["Inside each namespace: pods, logs, workloads"]
     NDR -->|covers| CC["Cluster-wide: list on nodes, get on nodes/stats"]
+    OSA["Operator ServiceAccount"]
+    OSA -->|bound by| OB["Binding in each namespace the Operator watches for Supergraphs"]
+    OB -->|grants| JR["[3] ClusterRole apollo-operator-#lt;operator-namespace#gt;:diagnostics-jobs"]
+    JR -->|covers| JC["Create and manage Jobs, read ServiceAccounts"]
 ```
-
-When `diagnostics.enabled` is `true`, the chart:
-
-- Creates the two `ClusterRole`s shown above: one for the namespaced reads the base spec needs, one for the node reads (`list` on `nodes`, `get` on `nodes/stats`). See `specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount and Kubelet stats RBAC.
-- Creates a `router-diagnostics` ServiceAccount, with `diagnostics.serviceAccount.annotations`, in each namespace in `diagnostics.namespaces`. It binds the namespaced `ClusterRole` with a `RoleBinding` per namespace and the node `ClusterRole` with one `ClusterRoleBinding`.
-- Adds rules to the Operator's existing Supergraph `ClusterRole` so it can create and manage Jobs and read ServiceAccounts.
-
-`diagnostics.namespaces` defaults to `config.controllers.supergraph.namespaces`. If both are empty (a cluster-scoped Operator), enabling diagnostics fails the chart render and asks for `diagnostics.namespaces`.
-
-When more than one Operator is installed in a cluster:
-
-- The ClusterRoles are cluster-wide, therefore, a second install sets `rbac.create: false` to reuse the first install's. The first install must have enabled diagnostics.
-- The ServiceAccounts, `RoleBinding`s and node `ClusterRoleBinding` are created per install regardless of what `rbac.create` is. Therefore, installs need disjoint `diagnostics.namespaces`. An overlap makes the second install fail.
 
 ## Monitoring the Job
 
