@@ -32,7 +32,7 @@ spec:
       podLabels: {}
 ```
 
-Each field has the same meaning and default as the `router-diagnostics-chart` value it mirrors.
+Each field mirrors a `router-diagnostics-chart` value with the same meaning and default. Fields map to the chart value of the same name under `job.`, so `storage` maps to `job.storage`. The one exception is `logs`, which maps to the chart's top-level `logs`.
 
 Storage credentials come from `spec.diagnostics.storage.existingSecret`, or from annotations on the `router-diagnostics` ServiceAccount set through `diagnostics.serviceAccount.annotations` in the Operator's Helm values (see [Permissions](#permissions)). See `specs/storage/object_storage.md` → Credentials.
 
