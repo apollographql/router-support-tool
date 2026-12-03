@@ -1,0 +1,78 @@
+# Asserts values.schema.json rejects what the chart does not define and accepts every
+# documented shape, including the "" defaults and null for job.activeDeadlineSeconds.
+# Error wording differs between Helm versions' schema validators, so patterns match each.
+# Run with: mise run test-chart
+suite: values schema
+templates:
+  - base-spec-configmap.yaml
+set:
+  namespace: ci-test
+  mode: local
+tests:
+  - it: rejects an unknown top-level key
+    set:
+      bogus: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: (?i)(additional propert(y|ies) .*bogus.* not allowed)
+
+  - it: rejects an unknown nested key
+    set:
+      job:
+        storage:
+          bogus: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: (?i)(additional propert(y|ies) .*bogus.* not allowed)
+
+  - it: rejects a job.storage.provider outside s3, gcs and url
+    set:
+      mode: job
+      job:
+        storage:
+          provider: azure
+    asserts:
+      - failedTemplate:
+          errorPattern: (?i)(must be one of)
+
+  - it: rejects a wrong-typed value
+    set:
+      job:
+        ttlSecondsAfterFinished: abc
+    asserts:
+      - failedTemplate:
+          errorPattern: (?i)(invalid type|want integer)
+
+  - it: rejects a job.storage.url.method outside PUT and POST
+    set:
+      mode: job
+      job:
+        storage:
+          provider: url
+          url:
+            method: GET
+    asserts:
+      - failedTemplate:
+          errorPattern: (?i)(must be one of)
+
+  - it: accepts the "" defaults for metricsPort, logs.maxAge and logs.maxLines
+    set:
+      metricsPort: ""
+      logs:
+        maxAge: ""
+        maxLines: ""
+    asserts:
+      - isKind:
+          of: ConfigMap
+
+  - it: accepts null for job.activeDeadlineSeconds
+    set:
+      mode: job
+      job:
+        activeDeadlineSeconds: null
+        storage:
+          provider: s3
+          bucket: b
+    asserts:
+      - isKind:
+          of: ConfigMap
