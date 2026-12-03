@@ -65,6 +65,14 @@ tests:
       - isKind:
           of: ConfigMap
 
+  - it: accepts Helm's reserved global key which Helm injects when the chart is a subchart
+    set:
+      global:
+        foo: 1
+    asserts:
+      - isKind:
+          of: ConfigMap
+
   - it: accepts null for job.activeDeadlineSeconds
     set:
       mode: job

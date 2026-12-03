@@ -73,6 +73,8 @@ data:
 
 The chart ships a `values.schema.json` that Helm applies on `helm lint`, `helm template`, `helm install` and `helm upgrade`. It is strict: every object sets `additionalProperties: false`, so an unknown key or a value of the wrong type fails the render rather than being silently ignored, and enumerated values (`mode`, `job.storage.provider`, `job.storage.url.method`, `job.image.pullPolicy`) accept only their documented set. The exceptions are the free-form maps (`job.podAnnotations`, `job.podLabels`, `job.serviceAccount.annotations`, `job.storage.url.headers`) which accept any string-valued keys.
 
+The root also accepts Helm's reserved `global` object which Helm injects into every subchart's values so the chart can be installed as a dependency of another chart. The chart does not read it.
+
 The schema must accept every shape the chart documents, including the `""` defaults (`metricsPort`, `logs.maxAge`, `logs.maxLines`) and `null` for `job.activeDeadlineSeconds`. A new value is added to `values.yaml` and `values.schema.json` together.
 
 ## `mode: local`
