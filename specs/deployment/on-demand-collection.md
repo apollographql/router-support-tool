@@ -36,7 +36,8 @@ router-diagnostics-chart/
 │   ├── base-spec-configmap.yaml  # always rendered
 │   ├── job.yaml                  # rendered only if mode: job
 │   └── job-rbac.yaml             # rendered only if mode: job
-└── values.yaml
+├── values.yaml
+└── values.schema.json            # validates values on lint, template, install and upgrade
 ```
 
 ```yaml
@@ -67,6 +68,12 @@ data:
 | `logs.maxLines` | No | `10000` (troubleshoot.sh default) | Official chart, raw manifest / custom | Maps to `limits.maxLines`. Lines from newest per container |
 
 `mode`-specific values (`job.podAnnotations`, `job.podLabels`) are documented in [`mode: job`](#mode-job) below.
+
+#### Values schema
+
+The chart ships a `values.schema.json` that Helm applies on `helm lint`, `helm template`, `helm install` and `helm upgrade`. It is strict: every object sets `additionalProperties: false`, so an unknown key or a value of the wrong type fails the render rather than being silently ignored, and enumerated values (`mode`, `job.storage.provider`, `job.storage.url.method`, `job.image.pullPolicy`) accept only their documented set. The exceptions are the free-form maps (`job.podAnnotations`, `job.podLabels`, `job.serviceAccount.annotations`, `job.storage.url.headers`) which accept any string-valued keys.
+
+The schema must accept every shape the chart documents, including the `""` defaults (`metricsPort`, `logs.maxAge`, `logs.maxLines`) and `null` for `job.activeDeadlineSeconds`. A new value is added to `values.yaml` and `values.schema.json` together.
 
 ## `mode: local`
 

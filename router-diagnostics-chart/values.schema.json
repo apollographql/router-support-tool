@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "router-diagnostics values",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "namespace": {
+      "type": "string",
+      "description": "The router's namespace. Required."
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["", "local", "job"],
+      "description": "Required. `local` or `job`."
+    },
+    "selector": {
+      "type": "string",
+      "description": "Pod label selector for the router."
+    },
+    "configMapName": {
+      "type": "string",
+      "description": "Name of the ConfigMap holding the router's rendered config."
+    },
+    "metricsPort": {
+      "anyOf": [
+        { "type": "string", "pattern": "^([0-9]+)?$" },
+        { "type": "integer", "minimum": 1, "maximum": 65535 }
+      ],
+      "description": "Port the router's metrics endpoint listens on. `\"\"` means the default (9090)."
+    },
+    "logs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxAge": {
+          "type": "string",
+          "description": "The `logs` collector's `limits.maxAge`, e.g. `2h`. `\"\"` means uncapped."
+        },
+        "maxLines": {
+          "anyOf": [
+            { "type": "string", "pattern": "^([0-9]+)?$" },
+            { "type": "integer", "minimum": 1 }
+          ],
+          "description": "The `logs` collector's `limits.maxLines`. `\"\"` means troubleshoot.sh's own default."
+        }
+      }
+    },
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "mode: job only",
+      "properties": {
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": { "type": "string" },
+            "tag": { "type": "string" },
+            "pullPolicy": {
+              "type": "string",
+              "enum": ["Always", "IfNotPresent", "Never"]
+            }
+          }
+        },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" }
+            }
+          }
+        },
+        "collectNodeMetrics": { "type": "boolean" },
+        "podAnnotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "podLabels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "ttlSecondsAfterFinished": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "activeDeadlineSeconds": {
+          "type": ["integer", "null"],
+          "minimum": 1
+        },
+        "serviceAccount": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "create": { "type": "boolean" },
+            "name": { "type": "string" },
+            "annotations": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": ["", "s3", "gcs", "url"],
+              "description": "Required for `mode: job`."
+            },
+            "bucket": { "type": "string" },
+            "prefix": { "type": "string" },
+            "s3": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "region": { "type": "string" },
+                "endpoint": { "type": "string" },
+                "forcePathStyle": { "type": "boolean" },
+                "accessKeyId": { "type": "string" },
+                "secretAccessKey": { "type": "string" }
+              }
+            },
+            "gcs": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "project": { "type": "string" },
+                "credentialsJson": { "type": "string" }
+              }
+            },
+            "url": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "endpoint": { "type": "string" },
+                "method": {
+                  "type": "string",
+                  "enum": ["PUT", "POST"]
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                }
+              }
+            },
+            "existingSecret": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
