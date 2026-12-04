@@ -38,7 +38,7 @@ Storage credentials come from `spec.diagnostics.storage.existingSecret`, or from
 
 ## Collecting a support bundle
 
-A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation in the `Supergraph`'s `metadata.annotations`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. The Operator records the last value it handled in `status.diagnostics.trigger`nand `status.diagnostics` holds only the most recent trigger. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted.
+A support bundle collection is triggered by setting the `apollographql.com/collect-diagnostics` annotation in the `Supergraph`'s `metadata.annotations`. Each distinct value of the annotation triggers at most one collection: if a newer value arrives while a collection is running, only the newest is collected (see [Monitoring the Job](#monitoring-the-job)). A value that is superseded is never collected and never appears in `status.diagnostics`. The Operator records the last value it handled in `status.diagnostics.trigger` and `status.diagnostics` holds only the most recent trigger. It does not re-collect when the router, the `Supergraph` or the Operator restarts, when the annotation is re-applied with the same value, or if the Job is later deleted.
 
 Since the annotation is the trigger, set it with `kubectl annotate`, rather than keeping it in a manifest that is re-applied. A `Supergraph` that is deleted and recreated with the annotation still set loses its `status`, and therefore, the Operator treats the value as new and collects once more.
 
@@ -190,8 +190,10 @@ No Job is created when the trigger is not accepted, or when creating the Job fai
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> NotAccepted: annotation set to a new value, Accepted=False, reason DiagnosticsDisabled, DiagnosticsNotConfigured or ServiceAccountUnavailable
-    [*] --> Accepted: annotation set to a new value, Accepted=True
+    state check <<choice>>
+    [*] --> check: annotation set to a new value
+    check --> NotAccepted: Accepted=False, reason DiagnosticsDisabled, DiagnosticsNotConfigured or ServiceAccountUnavailable
+    check --> Accepted: Accepted=True
     Accepted --> CreateFailed: Job creation fails, JobCreated=False, reason JobCreateFailed
     NotAccepted --> [*]: never retried
     CreateFailed --> [*]: never retried
