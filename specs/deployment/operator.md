@@ -56,7 +56,7 @@ Collecting a support bundle never rolls the router's pods. Neither editing `spec
 
    - It creates the `router-diagnostics` ServiceAccount and read-only ClusterRoles bound to it, in each namespace in `diagnostics.namespaces` (by default, the namespaces the Operator watches for `Supergraph`s). The Job runs as this ServiceAccount.
    - It gives the Operator permission to create and manage Jobs and to read ServiceAccounts in the namespaces it watches for `Supergraph`s.
-   - It tells the Operator that diagnostics is enabled. While it is `false`, the Operator does not create Jobs and a new annotation value is rejected with reason `DiagnosticsDisabled`.
+   - It tells the Operator that diagnostics is enabled. The chart passes `diagnostics.enabled` through the Operator's config file only when it is `true`. An Operator whose config omits it treats diagnostics as disabled. It does not create Jobs and a new annotation value is rejected with reason `DiagnosticsDisabled`.
 
    See [Permissions](#permissions) for more details.
 
