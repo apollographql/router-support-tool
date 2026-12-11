@@ -12,9 +12,9 @@ ARG AWS_CLI_VERSION="2.34.63-r0"
 # renovate: datasource=repology depName=alpine_3_24/curl versioning=loose
 ARG CURL_VERSION="8.23.0-r0"
 # renovate: datasource=repology depName=alpine_3_24/kubectl versioning=loose
-ARG KUBECTL_VERSION="1.36.1-r2"
+ARG KUBECTL_VERSION="1.36.8-r0"
 # renovate: datasource=repology depName=alpine_3_24/python3 versioning=loose
-ARG PYTHON3_VERSION="3.14.10-r1"
+ARG PYTHON3_VERSION="3.14.11-r0"
 RUN apk add --no-cache \
     ca-certificates="${CA_CERTIFICATES_VERSION}" \
     aws-cli="${AWS_CLI_VERSION}" \
