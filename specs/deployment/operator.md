@@ -113,6 +113,8 @@ diagnostics:
   jobImage: "docker.io/apollograph/router-diagnostics:<version>"
 ```
 
+The Operator creates the Job and the chart passes `diagnostics.jobImage` to the Operator through its config file only when diagnostics is enabled and `jobImage` is set. An Operator whose config omits it uses the `router-diagnostics-job-image` tag released with it.
+
 ## Permissions
 
 To avoid giving the Job more access than it needs, the Job runs as a dedicated, read-only ServiceAccount named `router-diagnostics` in the `Supergraph`'s namespace. The Operator's Helm chart creates the ServiceAccount and its permissions when diagnostics is enabled:
@@ -132,6 +134,8 @@ When `diagnostics.enabled` is `true`, the chart creates a `router-diagnostics` S
 - The namespaced-reads role is granted to the `router-diagnostics` ServiceAccount. It covers the reads the base spec needs inside a router's namespace and is bound per namespace. See `specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount. [1]
 - The node-reads role is granted to the `router-diagnostics` ServiceAccount. It covers `list` on `nodes` and `get` on `nodes/stats`, which are cluster-scoped, so it needs a `ClusterRoleBinding`. See `specs/deployment/on-demand-collection.md` → Kubelet stats RBAC. [2]
 - The Operator role is granted to the Operator's ServiceAccount in the namespaces it watches for `Supergraph`s. It lets the Operator create and manage Jobs and read ServiceAccounts. [3]
+
+Each binding takes the name of the ClusterRole it grants, so a `ClusterRoleBinding`, which is cluster-wide, carries the operator namespace in its name and two Operators never collide.
 
 ```mermaid
 flowchart TD
