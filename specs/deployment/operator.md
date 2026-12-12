@@ -125,11 +125,12 @@ diagnostics:
   namespaces: []        # defaults to config.controllers.supergraph.namespaces. Required when that is also empty (cluster-scoped Operator).
   serviceAccount:
     annotations: {}     # added to the router-diagnostics ServiceAccount for IRSA / Workload Identity. See specs/storage/object_storage.md → Credentials.
+    imagePullSecrets: []  # names of existing docker-registry Secrets, added to the router-diagnostics ServiceAccount so the Job can pull a diagnostics.jobImage from a private registry.
 ```
 
 `diagnostics.namespaces` defaults to `config.controllers.supergraph.namespaces`. If both are empty (a cluster-scoped Operator), enabling diagnostics fails the chart render and asks for `diagnostics.namespaces`. If more than one Operator is installed in a cluster, their `diagnostics.namespaces` must not overlap. An overlap makes the second install fail.
 
-When `diagnostics.enabled` is `true`, the chart creates a `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` in each namespace in `diagnostics.namespaces` and it creates three ClusterRoles. `rbac.create` does not affect them. See the diagram below for how they are bound.
+When `diagnostics.enabled` is `true`, the chart creates a `router-diagnostics` ServiceAccount with `diagnostics.serviceAccount.annotations` and `diagnostics.serviceAccount.imagePullSecrets` in each namespace in `diagnostics.namespaces` and it creates three ClusterRoles. The chart does not create the pull Secrets. Each must already exist in every namespace in `diagnostics.namespaces`. `rbac.create` does not affect them. See the diagram below for how they are bound.
 
 - The namespaced-reads role is granted to the `router-diagnostics` ServiceAccount. It covers the reads the base spec needs inside a router's namespace and is bound per namespace. See `specs/deployment/on-demand-collection.md` → Running under your own ServiceAccount. [1]
 - The node-reads role is granted to the `router-diagnostics` ServiceAccount. It covers `list` on `nodes` and `get` on `nodes/stats`, which are cluster-scoped, so it needs a `ClusterRoleBinding`. See `specs/deployment/on-demand-collection.md` → Kubelet stats RBAC. [2]
