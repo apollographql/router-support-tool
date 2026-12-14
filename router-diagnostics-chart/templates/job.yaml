@@ -48,7 +48,7 @@ spec:
             - /bin/sh
             - -c
             - |
-              {{- tpl (.Files.Get "files/collect-and-upload.sh") . | nindent 14 }}
+              {{- .Files.Get "files/collect-and-upload.sh" | nindent 14 }}
             - collect-and-upload
             - {{ .Values.job.storage.provider | quote }}
             {{- if eq .Values.job.storage.provider "s3" }}
@@ -64,17 +64,23 @@ spec:
             {{- else if eq .Values.job.storage.provider "url" }}
             - {{ .Values.job.storage.url.endpoint | quote }}
             - {{ .Values.job.storage.url.method | default "PUT" | quote }}
+            {{- range $name, $value := .Values.job.storage.url.headers }}
+            - "-H"
+            - {{ printf "%s: %s" $name $value | quote }}
+            {{- end }}
             {{- end }}
           {{- if $useS3Secret }}
           envFrom:
             - secretRef:
                 name: {{ $secretName }}
           {{- end }}
-          {{- if $useGCSSecret }}
           env:
+            - name: ROUTER_DIAGNOSTICS_NAMESPACE
+              value: {{ .Values.namespace | quote }}
+            {{- if $useGCSSecret }}
             - name: GOOGLE_APPLICATION_CREDENTIALS
               value: /var/run/secrets/router-diagnostics-storage/key.json
-          {{- end }}
+            {{- end }}
           volumeMounts:
             - name: kube-api-access
               mountPath: /var/run/secrets/kubernetes.io/serviceaccount

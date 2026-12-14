@@ -1,11 +1,16 @@
 set -eu
 
-support-bundle --load-cluster-specs --namespace {{ .Values.namespace }} --auto-update=false --interactive=false
+# ROUTER_DIAGNOSTICS_NAMESPACE is the router's namespace.
+support-bundle --load-cluster-specs --namespace "$ROUTER_DIAGNOSTICS_NAMESPACE" --auto-update=false --interactive=false
+
+# templates/job.yaml appends the arguments to the Job's command.
+# The first is the storage provider. The rest are that provider's settings.
 PROVIDER="${1:-}"
 if [ -n "$PROVIDER" ]; then
   BUNDLE=$(ls -t support-bundle-*.tar.gz | head -n1)
   case "$PROVIDER" in
     s3)
+      # Arguments: s3 <bucket> <prefix> <region> <endpoint> <forcePathStyle>
       BUCKET="$2"
       PREFIX="$3"
       REGION="$4"
@@ -22,6 +27,7 @@ if [ -n "$PROVIDER" ]; then
       "$@"
       ;;
     gcs)
+      # Arguments: gcs <bucket> <prefix> <project>
       BUCKET="$2"
       PREFIX="$3"
       PROJECT="$4"
@@ -35,18 +41,17 @@ if [ -n "$PROVIDER" ]; then
       "$@"
       ;;
     url)
+      # Arguments: url <endpoint> <method> [-H <header> ...], each header as "Name: value"
       ENDPOINT="$2"
       METHOD="$3"
-      set --
+      # What is left is curl's -H arguments for the headers from job.storage.url.headers.
+      shift 3
       if [ -d /var/run/secrets/router-diagnostics-storage-headers ]; then
         for f in /var/run/secrets/router-diagnostics-storage-headers/*; do
           [ -f "$f" ] || continue
           set -- "$@" -H "$(basename "$f"): $(cat "$f")"
         done
       fi
-      {{- range $k, $v := .Values.job.storage.url.headers }}
-      set -- "$@" -H {{ printf "%s: %s" $k $v | quote }}
-      {{- end }}
       curl -sSf -X "$METHOD" -T "$BUNDLE" "$@" "$ENDPOINT"
       ;;
   esac
