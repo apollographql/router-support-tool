@@ -60,9 +60,11 @@ Collecting a support bundle never rolls the router's pods. Neither editing `spec
 
    See [Permissions](#permissions) for more details.
 
+   Enabling diagnostics does not restart the Operator. It reads its config file while it runs and picks up the change once the file is updated in its pod which can take up to about a minute. A trigger set before then is rejected with reason `DiagnosticsDisabled` and is not retried. therefore, we recommend waiting a minute after enabling diagnostics before setting the annotation.
+
 2. The customer adds `spec.diagnostics` to the `Supergraph` once (see [Configuring diagnostics on the `Supergraph`](#configuring-diagnostics-on-the-supergraph)). A `Supergraph` without it is rejected with reason `DiagnosticsNotConfigured`.
 
-3. The user sets the annotation to a value that has not been used before, for example a timestamp. Note: The user who requests a collection needs `patch` on the `Supergraph`.
+3. The user sets the annotation to a value that has not been used before, for example a timestamp. If diagnostics was only just enabled, wait a minute first (see step 1). Note: The user who requests a collection needs `patch` on the `Supergraph`.
 
    ```bash
    kubectl annotate supergraph my-supergraph -n apollo \
