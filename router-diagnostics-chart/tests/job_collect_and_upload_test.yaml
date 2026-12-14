@@ -1,0 +1,79 @@
+# Asserts how the Job hands its inputs to files/collect-and-upload.sh.
+# Run with: mise run test-chart
+suite: job collect-and-upload inputs
+templates:
+  - job.yaml
+set:
+  namespace: ci-test
+  mode: job
+  job:
+    image:
+      repository: test-repo
+      tag: v0.0.0
+    storage:
+      provider: url
+      url:
+        endpoint: https://upload.example.com/bundle
+tests:
+  # The script reads the router's namespace from this variable. It is not templated into the script.
+  - it: passes the router's namespace to the script as ROUTER_DIAGNOSTICS_NAMESPACE
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: ROUTER_DIAGNOSTICS_NAMESPACE
+            value: ci-test
+
+  # collect-and-upload.sh hands the arguments after the method to curl so each header is
+  # a "-H" argument followed by "Name: value".
+  - it: passes url headers as -H arguments after the endpoint and method, in key order
+    set:
+      job:
+        storage:
+          url:
+            method: POST
+            headers:
+              X-B: second
+              X-A: first
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command[4]
+          value: url
+      - equal:
+          path: spec.template.spec.containers[0].command[5]
+          value: https://upload.example.com/bundle
+      - equal:
+          path: spec.template.spec.containers[0].command[6]
+          value: POST
+      - equal:
+          path: spec.template.spec.containers[0].command[7]
+          value: "-H"
+      - equal:
+          path: spec.template.spec.containers[0].command[8]
+          value: "X-A: first"
+      - equal:
+          path: spec.template.spec.containers[0].command[9]
+          value: "-H"
+      - equal:
+          path: spec.template.spec.containers[0].command[10]
+          value: "X-B: second"
+
+  # A header value is passed through as data and never interpreted by the shell.
+  - it: passes a header value containing shell characters through unchanged
+    set:
+      job:
+        storage:
+          url:
+            headers:
+              X-Token: 'a$HOME "q" `echo hi`'
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command[8]
+          value: 'X-Token: a$HOME "q" `echo hi`'
+
+  - it: passes no header arguments when job.storage.url.headers is empty
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.containers[0].command
+          # /bin/sh, -c, the script, collect-and-upload, url, the endpoint and the method.
+          count: 7
