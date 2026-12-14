@@ -47,6 +47,8 @@ if [ "$CONDITION" != "selector-mismatch" ] && [ "$CONDITION" != "kubelet-decline
   MEMORY_CPU_SPEC_FILE="$BASE_SPEC" python3 "$WAIT_FOR_KUBELET_STATS" "$NAMESPACE" app=router
 fi
 
+UPLOAD_HEADER_VALUE='a$HOME "q" `echo hi`'
+
 helm install router-diagnostics "$CHART_DIR" \
   --namespace "$NAMESPACE" \
   --set namespace="$NAMESPACE" \
@@ -60,6 +62,7 @@ helm install router-diagnostics "$CHART_DIR" \
   --set job.serviceAccount.name="$SCENARIO_SERVICE_ACCOUNT" \
   --set job.storage.provider=url \
   --set job.storage.url.endpoint="http://mock-backend.${NAMESPACE}.svc.cluster.local:8080/bundle.tar.gz" \
+  --set-string "job.storage.url.headers.X-RTF-Test=$UPLOAD_HEADER_VALUE" \
   --wait --timeout=60s
 
 kubectl wait --for=condition=complete job/router-diagnostics-job-1 -n "$NAMESPACE" --timeout=120s
@@ -71,6 +74,10 @@ echo "--- end router-diagnostics-job logs ---"
 
 curl -sf "http://mock-backend.${NAMESPACE}.svc.cluster.local:8080/bundle.tar.gz" -o /tmp/bundle.tar.gz
 test -s /tmp/bundle.tar.gz
+
+# Check our mock backend received the header value exactly as written.
+UPLOAD_HEADER_SEEN=$(curl -sf "http://mock-backend.${NAMESPACE}.svc.cluster.local:8080/_headers/bundle.tar.gz" | jq -r '.["X-RTF-Test"]')
+test "$UPLOAD_HEADER_SEEN" = "$UPLOAD_HEADER_VALUE"
 
 # Keep the raw bundle alongside $RTF_OUTPUT so it's retrievable later via
 # `rtf remote execution-output``.
