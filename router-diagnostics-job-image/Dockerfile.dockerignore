@@ -1,0 +1,6 @@
+# The Dockerfile is built from the repository root. Send only what it copies.
+*
+!router-diagnostics-chart
+!router-diagnostics-job-image/render_and_collect.py
+router-diagnostics-chart/tests
+**/__pycache__

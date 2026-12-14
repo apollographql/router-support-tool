@@ -1,7 +1,14 @@
 set -eu
 
 # ROUTER_DIAGNOSTICS_NAMESPACE is the router's namespace.
-support-bundle --load-cluster-specs --namespace "$ROUTER_DIAGNOSTICS_NAMESPACE" --auto-update=false --interactive=false
+# mode: operator. render-and-collect (the Apollo Operator's Job) sets ROUTER_DIAGNOSTICS_SPEC_FILE
+# to a spec it rendered, because no chart is installed in the cluster.
+if [ -n "${ROUTER_DIAGNOSTICS_SPEC_FILE:-}" ]; then
+  support-bundle "$ROUTER_DIAGNOSTICS_SPEC_FILE" --namespace "$ROUTER_DIAGNOSTICS_NAMESPACE" --auto-update=false --interactive=false
+else
+  # mode: job. The chart installed the spec as a ConfigMap and --load-cluster-specs finds it.
+  support-bundle --load-cluster-specs --namespace "$ROUTER_DIAGNOSTICS_NAMESPACE" --auto-update=false --interactive=false
+fi
 
 # templates/job.yaml appends the arguments to the Job's command.
 # The first is the storage provider. The rest are that provider's settings.
