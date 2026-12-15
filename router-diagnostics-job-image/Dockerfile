@@ -10,7 +10,7 @@ ARG CA_CERTIFICATES_VERSION="20261020-r0"
 # renovate: datasource=repology depName=alpine_3_25/aws-cli versioning=loose
 ARG AWS_CLI_VERSION="2.40.2-r0"
 # renovate: datasource=repology depName=alpine_3_25/curl versioning=loose
-ARG CURL_VERSION="8.23.0-r0"
+ARG CURL_VERSION="8.24.0-r0"
 # renovate: datasource=repology depName=alpine_3_25/kubectl versioning=loose
 ARG KUBECTL_VERSION="1.37.4-r0"
 # renovate: datasource=repology depName=alpine_3_25/python3 versioning=loose
