@@ -98,6 +98,14 @@
           }
         }
       }
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "supergraph": {"type": "string"},
+        "metricsEnabled": {"type": "boolean"}
+      }
     }
   }
 }
