@@ -56,11 +56,11 @@ Collecting a support bundle never rolls the router's pods. Neither editing `spec
 
    - It creates the `router-diagnostics` ServiceAccount and read-only ClusterRoles bound to it, in each namespace in `diagnostics.namespaces` (by default, the namespaces the Operator watches for `Supergraph`s). The Job runs as this ServiceAccount.
    - It gives the Operator permission to create and manage Jobs and to read ServiceAccounts in each namespace in `diagnostics.namespaces`.
-   - It tells the Operator that diagnostics is enabled. The chart passes `diagnostics.enabled` through the Operator's config file only when it is `true`. An Operator whose config omits it treats diagnostics as disabled. It does not create Jobs and a new annotation value is rejected with reason `DiagnosticsDisabled`.
+   - It tells the Operator that diagnostics is enabled. The chart always creates the `apollo-operator-diagnostics-config` ConfigMap, a separate ConfigMap from the Operator's main config, and mounts it in the Operator's pod at `/diagnostics-config`. It holds a `diagnostics` section with `enabled`, which is `false` when diagnostics is not enabled. When `enabled` is `false`, the Operator does not create Jobs and a new annotation value is rejected with reason `DiagnosticsDisabled`.
 
    See [Permissions](#permissions) for more details.
 
-   Enabling diagnostics does not restart the Operator. It reads its config file while it runs and picks up the change once Kubernetes has updated the file in its pod which can take up to about two minutes. A trigger set before then is rejected with reason `DiagnosticsDisabled` and is not retried. Therefore, we recommend waiting two minutes after enabling diagnostics before setting the annotation. The wait can be shortened by updating an annotation on the Operator's pod (see the [Kubernetes docs](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#mounted-configmaps-are-updated-automatically)).
+   Enabling diagnostics does not restart the Operator. The diagnostics settings are in their own ConfigMap, separate from the Operator's main config, so changing them never restarts the Operator. It reads the file while it runs and picks up the change once Kubernetes has updated the file in its pod which can take up to about two minutes. A trigger set before then is rejected with reason `DiagnosticsDisabled` and is not retried. Therefore, we recommend waiting two minutes after enabling diagnostics before setting the annotation. The wait can be shortened by updating an annotation on the Operator's pod (see the [Kubernetes docs](https://kubernetes.io/docs/tasks/configure-pod-container/configure-pod-configmap/#mounted-configmaps-are-updated-automatically)).
 
 2. The customer adds `spec.diagnostics` to the `Supergraph` once (see [Configuring diagnostics on the `Supergraph`](#configuring-diagnostics-on-the-supergraph)). A `Supergraph` without it is rejected with reason `DiagnosticsNotConfigured`.
 
@@ -115,7 +115,7 @@ diagnostics:
   jobImage: "docker.io/apollograph/router-diagnostics:<version>"
 ```
 
-The Operator creates the Job and the chart passes `diagnostics.jobImage` to the Operator through its config file only when diagnostics is enabled and `jobImage` is set. An Operator whose config omits it uses the `router-diagnostics-job-image` tag released with it.
+The Operator creates the Job. The chart passes `diagnostics.jobImage` to the Operator in the same `apollo-operator-diagnostics-config` ConfigMap only when diagnostics is enabled and `jobImage` is set. An Operator whose diagnostics config omits it uses the `router-diagnostics-job-image` tag released with it.
 
 ## Permissions
 
