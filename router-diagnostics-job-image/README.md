@@ -20,7 +20,8 @@ missing or invalid variable fails the Job before anything is collected.
 | --- | --- | --- | --- |
 | `ROUTER_DIAGNOSTICS_NAMESPACE` | Yes | `namespace` | The `Supergraph`'s namespace where the router runs. |
 | `ROUTER_DIAGNOSTICS_SELECTOR` | No | `selector` | Pod label selector for the router. The chart's default applies when empty. |
-| `ROUTER_DIAGNOSTICS_METRICS_PORT` | No | `metricsPort` | The router's Prometheus port, 1 to 65535. Leave unset when the exporter is disabled. |
+| `ROUTER_DIAGNOSTICS_SUPERGRAPH` | Yes | `operator.supergraph` | The name of the `Supergraph` collected. Recorded in `meta.json` as `supergraph`. |
+| `ROUTER_DIAGNOSTICS_METRICS_PORT` | No | `metricsPort` | The router's Prometheus port, 1 to 65535. Leave unset when the exporter is disabled. When it is unset, `operator.metricsEnabled` is `false`, so `meta.json` records `metrics_enabled: false` and the `router-metrics` collector scrapes no pods. |
 | `ROUTER_DIAGNOSTICS_LOGS_MAX_AGE` | No | `logs.maxAge` | Only collect logs newer than this, for example, `2h`. |
 | `ROUTER_DIAGNOSTICS_LOGS_MAX_LINES` | No | `logs.maxLines` | The most log lines to collect per container, a positive integer. |
 | `ROUTER_DIAGNOSTICS_POD_ANNOTATIONS` | No | `job.podAnnotations` | JSON object of the annotations on the Job's pod. The chart uses it to compute `sidecar_injection_disabled` for `meta.json`. |

@@ -37,6 +37,7 @@ def env(**variables):
     """
     base = {
         "NAMESPACE": "router",
+        "SUPERGRAPH": "my-supergraph",
         "STORAGE_PROVIDER": "url",
         "STORAGE_URL_ENDPOINT": "https://upload.example.com/bundle",
     }
@@ -51,10 +52,19 @@ class BuildValuesTest(unittest.TestCase):
     def test_valid_url_environment_has_no_errors(self):
         values, errors = build_values(env())
         self.assertEqual(errors, [])
-        self.assertEqual(values["mode"], "job")
+        self.assertEqual(values["mode"], "operator")
         self.assertEqual(values["namespace"], "router")
+        self.assertEqual(values["operator"]["supergraph"], "my-supergraph")
         self.assertTrue(values["job"]["collectNodeMetrics"])
         self.assertEqual(values["job"]["storage"]["url"]["method"], "PUT")
+
+    def test_metrics_enabled_follows_metrics_port(self):
+        cases = {"port set": ("9091", True), "port unset": (None, False)}
+        for name, (port, enabled) in cases.items():
+            with self.subTest(name):
+                values, errors = build_values(env(METRICS_PORT=port))
+                self.assertEqual(errors, [])
+                self.assertIs(values["operator"]["metricsEnabled"], enabled)
 
     def test_s3_settings(self):
         values, errors = build_values(
@@ -79,6 +89,7 @@ class BuildValuesTest(unittest.TestCase):
     def test_each_bad_input_names_its_variable(self):
         cases = {
             "NAMESPACE": {"NAMESPACE": None},
+            "SUPERGRAPH": {"SUPERGRAPH": None},
             "STORAGE_PROVIDER": {"STORAGE_PROVIDER": None},
             "STORAGE_URL_ENDPOINT": {"STORAGE_URL_ENDPOINT": None},
             "METRICS_PORT": {"METRICS_PORT": "0"},
@@ -235,6 +246,9 @@ class RenderedSpecTest(unittest.TestCase):
         self.assertIn("kind: SupportBundle", out)
         self.assertIn("kind: Redactor", out)
         self.assertIn("my-router-ns", out)
+        self.assertIn('"mode": "operator",', out)
+        self.assertIn('"supergraph": "my-supergraph",', out)
+        self.assertIn('"metrics_enabled": false,', out)
 
 
 @unittest.skipUnless(shutil.which("helm") and shutil.which("yq"), "helm and yq are not installed")
@@ -247,8 +261,9 @@ class JobParityTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "values.json")
+            # templates/job.yaml only renders under mode: job. The storage arguments are the same in both modes.
             with open(path, "w") as f:
-                json.dump(values, f)
+                json.dump({**values, "mode": "job"}, f)
             job = subprocess.run(
                 ["helm", "template", "router-diagnostics", CHART, "--values", path,
                  "--show-only", "templates/job.yaml"],
