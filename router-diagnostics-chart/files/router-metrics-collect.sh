@@ -1,7 +1,7 @@
 NAMESPACE={{ include "router-diagnostics-chart.shellQuote" .Values.namespace }}
 SELECTOR={{ include "router-diagnostics-chart.shellQuote" (.Values.selector | default "app.kubernetes.io/name=router") }}
 PORT={{ include "router-diagnostics-chart.shellQuote" (.Values.metricsPort | default 9090) }}
-{{- if eq .Values.mode "job" }}
+{{- if include "router-diagnostics-chart.runsInJob" . }}
 
 # ignoreParentEnvs drops the KUBERNETES_SERVICE_HOST/PORT variables kubectl uses to find
 # the API server from inside a pod, so point it there explicitly with the Job's own

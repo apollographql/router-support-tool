@@ -123,7 +123,7 @@ class SpecBuilder:
         self.errors = []
         self.storage = {}
         self.values = {
-            "mode": "job",
+            "mode": "operator",
             "namespace": self.required_value("NAMESPACE"),
             "selector": self.var("SELECTOR"),
             "logs": {"maxAge": self.var("LOGS_MAX_AGE"), "maxLines": ""},

@@ -45,7 +45,7 @@ data:
             {{- end }}
             includeAllData: true
 
-        {{- if ne .Values.mode "job" }}
+        {{- if not (include "router-diagnostics-chart.runsInJob" .) }}
         - nodeMetrics:
             collectorName: router-resource-usage
         {{- end }}
@@ -57,7 +57,7 @@ data:
                 "version": "{{ .Chart.Version }}",
                 "mode": "{{ .Values.mode }}",
                 "namespace": "{{ .Values.namespace }}",
-                {{- if eq .Values.mode "job" }}
+                {{- if include "router-diagnostics-chart.runsInJob" . }}
                 "sidecar_injection_disabled": {{ include "router-diagnostics-chart.sidecarInjectionDisabled" . }},
                 {{- end }}
                 "troubleshoot_version": "0.134.3"
@@ -76,7 +76,7 @@ data:
               - -c
               - |
                 {{- tpl (.Files.Get "files/router-metrics-collect.sh") . | nindent 16 }}
-        {{- if eq .Values.mode "job" }}
+        {{- if include "router-diagnostics-chart.runsInJob" . }}
         # Reads the kubelet from the Job's pod.
         - run:
             collectorName: router-resource-usage

@@ -37,7 +37,7 @@ On-demand troubleshoot.sh support-bundle collection for Apollo Router.
 | logs.maxAge | string | `""` | Optional. Maps to the `logs` collector's `limits.maxAge`, e.g. `2h`. Left unset, collection is uncapped by age. |
 | logs.maxLines | string | `""` | Optional. Maps to `limits.maxLines`. Left unset, troubleshoot.sh's own default (10000) applies — this chart does not re-declare that default. |
 | metricsPort | string | `""` | Optional. Port the router's metrics endpoint listens on. Defaults to `9090`. Only set this if your exporter uses a different port. |
-| mode | string | `""` | Required. `local` or `job`. |
+| mode | string | `""` | Required. `local`, `job`, or `operator`. |
 | namespace | string | `""` | Required. The router's namespace. Rendered into every collector that accepts a namespace, including `clusterResources.namespaces` as a single-element list. Never rely on the invoking kubectl context's default namespace. |
 | selector | string | `""` | Raw-manifest / custom deployments only. Pod label selector for the router, e.g. `app=my-router`. Defaults to the official chart's own `app.kubernetes.io/name=router` label — leave unset when the router was deployed via the official Apollo Helm chart. Also selects which pods the `router-metrics` collector scrapes. Set it on the official chart if the router's `app.kubernetes.io/name` label isn't `router` (for example, with `router.nameOverride` or an aliased install). |
 
