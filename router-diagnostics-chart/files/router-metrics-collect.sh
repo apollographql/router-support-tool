@@ -1,3 +1,8 @@
+{{- if and (eq .Values.mode "operator") (not .Values.operator.metricsEnabled) -}}
+# The Supergraph has no metrics port, so its router's exporter is disabled and there is nothing to scrape.
+echo "metrics not collected: the Supergraph does not configure a metrics port"
+exit 0
+{{ end -}}
 NAMESPACE={{ include "router-diagnostics-chart.shellQuote" .Values.namespace }}
 SELECTOR={{ include "router-diagnostics-chart.shellQuote" (.Values.selector | default "app.kubernetes.io/name=router") }}
 PORT={{ include "router-diagnostics-chart.shellQuote" (.Values.metricsPort | default 9090) }}
