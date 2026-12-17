@@ -60,6 +60,10 @@ data:
                 {{- if include "router-diagnostics-chart.runsInJob" . }}
                 "sidecar_injection_disabled": {{ include "router-diagnostics-chart.sidecarInjectionDisabled" . }},
                 {{- end }}
+                {{- if eq .Values.mode "operator" }}
+                "supergraph": {{ required "operator.supergraph is required for mode: operator" .Values.operator.supergraph | toJson }},
+                "metrics_enabled": {{ .Values.operator.metricsEnabled | toJson }},
+                {{- end }}
                 "troubleshoot_version": "0.134.3"
               }
       # Runs wherever support-bundle runs (the user's machine, or the Job's pod) and finds
