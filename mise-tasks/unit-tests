@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="Run the Python unit tests in testing/unit"
+#
+# The tests in testing/unit run against stubbed or replaced dependencies, not a real cluster. They cover:
+#   - router-resource-usage.py (router-diagnostics-chart/files): which lines and files it produces for each
+#     case in specs/collection/base_spec.md -> Kubelet stats collection, against stubbed kubelet and API
+#     server responses. What a real kubelet returns is covered by the chainsaw tests.
+#   - wait_for_kubelet_stats.py (testing/chainsaw/scripts)
+#   - render_and_collect.py (router-diagnostics-job-image): its input validation, the arguments it passes to
+#     collect-and-upload.sh, and that those match router-diagnostics-chart/templates/job.yaml.
+set -euo pipefail
+
+python3 -I -m unittest discover -s testing/unit -v
