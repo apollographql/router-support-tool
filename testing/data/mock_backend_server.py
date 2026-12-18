@@ -3,12 +3,18 @@
 # - drops the fake Prometheus query_range endpoint
 # - accepts a PUT/GET on any path so the router-diagnostics Job can upload the
 #    bundle via job.storage.provider: url and the Scenario can retrieve it for verification.
+# - GET /_headers/<path> returns the request headers of the PUT to <path> as JSON so the
+#    Scenario can check that the Job sent job.storage.url.headers.
 import http.server
+import json
 import sys
 import threading
 import urllib.parse
 
+HEADERS_PREFIX = "/_headers"
+
 _store: dict[str, bytes] = {}
+_headers: dict[str, dict[str, str]] = {}
 _lock = threading.Lock()
 
 
@@ -19,14 +25,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(length)
         with _lock:
             _store[path] = body
+            _headers[path] = dict(self.headers)
         print(f"PUT {path} {len(body)} bytes", file=sys.stderr, flush=True)
         self._respond(200, b"")
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path).path
+        print(f"GET {path}", file=sys.stderr, flush=True)
+        if path.startswith(HEADERS_PREFIX + "/"):
+            with _lock:
+                headers = _headers.get(path[len(HEADERS_PREFIX):])
+            if headers is None:
+                self._respond(404, b"not found")
+            else:
+                self._respond(200, json.dumps(headers).encode(), "application/json")
+            return
         with _lock:
             data = _store.get(path)
-        print(f"GET {path}", file=sys.stderr, flush=True)
         self._respond(200, data) if data is not None else self._respond(404, b"not found")
 
     def _respond(self, status: int, body: bytes, content_type: str | None = None):
