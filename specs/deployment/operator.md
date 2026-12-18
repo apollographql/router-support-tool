@@ -91,14 +91,14 @@ The Operator works out the values the base spec needs, the same ones a customer 
 | --- | --- |
 | `namespace` | The namespace of the `Supergraph` resource. |
 | `selector` | `apollographql.com/supergraph=<Supergraph metadata.name>`. This matches what the Operator labels the router's pods and ConfigMaps with. |
-| `metricsPort` | The `Supergraph`'s `spec.networking.metricsPort`. When it is unset the router's Prometheus exporter is disabled and the value is omitted. |
+| `metricsPort` | The `Supergraph`'s `spec.networking.metricsPort`. When it is unset the router's Prometheus exporter is disabled and the value is omitted. The `router-metrics` collector then scrapes no pods and records why (`specs/collection/base_spec.md` → Per-pod metrics collection). |
 | `logs.*` | From `spec.diagnostics.logs` |
 | `job.storage.*` | From `spec.diagnostics.storage` (`specs/storage/object_storage.md`) |
 | `job.collectNodeMetrics` | Always `true` |
-| `job.podAnnotations` | From `spec.diagnostics.job.podAnnotations`. The Operator also sets them on the Job's pod. The chart uses them to compute `sidecar_injection_disabled` for `meta.json`. |
+| `job.podAnnotations` | From `spec.diagnostics.job.podAnnotations`. The Operator sets them on the Job's pod, along with the two annotations `mode: job` adds by default to disable Istio and Linkerd sidecar injection. If the customer sets either of those two annotations, the customer's value is used. See `specs/deployment/on-demand-collection.md` → Service mesh environments. The chart uses them to compute `sidecar_injection_disabled` for `meta.json`. |
 | `mode` | `operator` |
-| `supergraph` | The `Supergraph`'s `metadata.name` |
-| `metrics_enabled` | `true` when `spec.networking.metricsPort` is set, otherwise `false` |
+| `operator.supergraph` | The `Supergraph`'s `metadata.name` |
+| `operator.metricsEnabled` | `true` when `spec.networking.metricsPort` is set, otherwise `false` |
 
 ## Job image
 

@@ -1,5 +1,8 @@
 # Asserts metricsPort reaches the router-metrics collector's script
-# and that the script falls back to 9090 when it is unset.
+# and that the script falls back to 9090 when it is unset, except
+# for mode:operator, an unset port means the Supergraph's exporter
+# is disabled and no pod is scraped.
+
 # Run with: mise run test-chart
 suite: router-metrics port
 templates:
@@ -96,3 +99,44 @@ tests:
       - notMatchRegex:
           path: data["support-bundle-spec"]
           pattern: (?m)^\s*PORT='9090'$
+
+  - it: scrapes no pods and says why when the Supergraph configures no metrics port (operator mode)
+    set:
+      mode: operator
+      operator:
+        supergraph: my-supergraph
+        metricsEnabled: false
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*echo "metrics not collected. the Supergraph does not configure a metrics port"\n\s*exit 0$
+
+  - it: scrapes metricsPort when the Supergraph configures one (operator mode)
+    set:
+      mode: operator
+      metricsPort: 9091
+      operator:
+        supergraph: my-supergraph
+        metricsEnabled: true
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: (?m)^\s*PORT='9091'$
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: the Supergraph does not configure a metrics port
+
+  - it: does not skip the scrape outside operator mode
+    set:
+      mode: job
+      job:
+        image:
+          repository: ci-placeholder
+          tag: v0.0.0
+        storage:
+          provider: s3
+          bucket: ci-test
+    asserts:
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: the Supergraph does not configure a metrics port
