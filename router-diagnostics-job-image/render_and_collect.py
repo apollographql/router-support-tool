@@ -75,7 +75,8 @@ class SpecBuilder:
         if port:
             if re.fullmatch(r"[0-9]+", port) and 1 <= int(port) <= 65535:
                 self.values["metricsPort"] = port
-                # The Operator omits the port when the Supergraph's exporter is disabled.
+                # The Operator only passes a port when the Supergraph configures one.
+                # A port means metrics are enabled.
                 self.values["operator"]["metricsEnabled"] = True
             else:
                 self.add_error("METRICS_PORT", "Must be a port number from 1 to 65535.")

@@ -127,7 +127,7 @@ job:
     existingSecret: ""
 # -- mode: operator only. Set by the Apollo Operator.
 operator:
-  # -- Required for `mode: operator`. The name of the `Supergraph` collected. Recorded in
+  # -- The name of the `Supergraph` collected, set by the Apollo Operator. Recorded in
   # `meta.json` as `supergraph`.
   supergraph: ""
   # -- Whether the `Supergraph` configures a metrics port. Recorded in `meta.json` as

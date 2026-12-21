@@ -1,5 +1,5 @@
 {{/*
-"true" when support-bundle runs in a Job's pod (mode: job or operator), empty under mode: local.
+true when support-bundle runs in a Job's pod (mode: job or operator), empty under mode: local.
 */}}
 {{- define "router-diagnostics-chart.runsInJob" -}}
 {{- if has .Values.mode (list "job" "operator") -}}

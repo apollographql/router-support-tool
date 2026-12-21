@@ -41,7 +41,7 @@ On-demand troubleshoot.sh support-bundle collection for Apollo Router.
 | namespace | string | `""` | Required. The router's namespace. Rendered into every collector that accepts a namespace, including `clusterResources.namespaces` as a single-element list. Never rely on the invoking kubectl context's default namespace. |
 | operator | object | `{"metricsEnabled":false,"supergraph":""}` | mode: operator only. Set by the Apollo Operator. |
 | operator.metricsEnabled | bool | `false` | Whether the `Supergraph` configures a metrics port. Recorded in `meta.json` as `metrics_enabled`. |
-| operator.supergraph | string | `""` | Required for `mode: operator`. The name of the `Supergraph` collected. Recorded in `meta.json` as `supergraph`. |
+| operator.supergraph | string | `""` | The name of the `Supergraph` collected, set by the Apollo Operator. Recorded in `meta.json` as `supergraph`. |
 | selector | string | `""` | Raw-manifest / custom deployments only. Pod label selector for the router, e.g. `app=my-router`. Defaults to the official chart's own `app.kubernetes.io/name=router` label — leave unset when the router was deployed via the official Apollo Helm chart. Also selects which pods the `router-metrics` collector scrapes. Set it on the official chart if the router's `app.kubernetes.io/name` label isn't `router` (for example, with `router.nameOverride` or an aliased install). |
 
 ----------------------------------------------

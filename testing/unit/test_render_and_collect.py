@@ -1,5 +1,8 @@
 """Unit tests for router-diagnostics-job-image/render_and_collect.py.
 
+render_and_collect.py only runs in the Apollo Operator's Job, so the chart values it builds, and every test here,
+are mode: operator. mode: job and mode: local are tested by the helm-unittest suites in router-diagnostics-chart/tests.
+
 Run with: python3 -m unittest discover -s testing/unit
 """
 import contextlib
@@ -58,13 +61,15 @@ class BuildValuesTest(unittest.TestCase):
         self.assertTrue(values["job"]["collectNodeMetrics"])
         self.assertEqual(values["job"]["storage"]["url"]["method"], "PUT")
 
-    def test_metrics_enabled_follows_metrics_port(self):
-        cases = {"port set": ("9091", True), "port unset": (None, False)}
-        for name, (port, enabled) in cases.items():
-            with self.subTest(name):
-                values, errors = build_values(env(METRICS_PORT=port))
-                self.assertEqual(errors, [])
-                self.assertIs(values["operator"]["metricsEnabled"], enabled)
+    def test_metrics_port_enables_metrics(self):
+        values, errors = build_values(env(METRICS_PORT="9091"))
+        self.assertEqual(errors, [])
+        self.assertTrue(values["operator"]["metricsEnabled"])
+
+    def test_no_metrics_port_disables_metrics(self):
+        values, errors = build_values(env())
+        self.assertEqual(errors, [])
+        self.assertFalse(values["operator"]["metricsEnabled"])
 
     def test_s3_settings(self):
         values, errors = build_values(
@@ -253,15 +258,22 @@ class RenderedSpecTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("helm") and shutil.which("yq"), "helm and yq are not installed")
 class JobParityTest(unittest.TestCase):
-    """The arguments render-and-collect passes are the ones templates/job.yaml puts on the Job."""
+    """render-and-collect passes collect-and-upload.sh the same arguments as mode: job's Job.
+
+    Since both modes run the same upload script, matching arguments mean the Operator's Job uploads a
+    bundle exactly the way job mode does.
+    """
 
     def job_arguments(self, values):
+        """Returns the the arguments mode: job's Job passes to collect-and-upload.sh
+        for these values."""
         import json
         import tempfile
 
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "values.json")
-            # templates/job.yaml only renders under mode: job. The storage arguments are the same in both modes.
+            # We swap the mode because templates/job.yaml renders nothing unless we are in job mode.
+            # Everything else, including job.storage, is copied unchanged.
             with open(path, "w") as f:
                 json.dump({**values, "mode": "job"}, f)
             job = subprocess.run(

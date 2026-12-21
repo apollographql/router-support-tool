@@ -1,5 +1,5 @@
 {{- if and (eq .Values.mode "operator") (not .Values.operator.metricsEnabled) -}}
-# The Supergraph has no metrics port, so its router's exporter is disabled and there is nothing to scrape.
+# The Supergraph has no metrics port which means its router's exporter is disabled and there is nothing to scrape.
 echo "metrics not collected: the Supergraph does not configure a metrics port"
 exit 0
 {{ end -}}
