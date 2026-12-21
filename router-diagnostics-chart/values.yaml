@@ -2,7 +2,7 @@
 # namespace, including `clusterResources.namespaces` as a single-element list. Never
 # rely on the invoking kubectl context's default namespace.
 namespace: ""
-# -- Required. `local` or `job`.
+# -- Required. `local`, `job`, or `operator`.
 mode: ""
 # -- Raw-manifest / custom deployments only. Pod label selector for the router, e.g.
 # `app=my-router`. Defaults to the official chart's own `app.kubernetes.io/name=router`
@@ -125,3 +125,11 @@ job:
     # credential path. Not mutually exclusive with `url.headers` for `provider: url`;
     # see specs/storage/object_storage.md -> Credentials.
     existingSecret: ""
+# -- mode: operator only. Set by the Apollo Operator.
+operator:
+  # -- The name of the `Supergraph` collected, set by the Apollo Operator. Recorded in
+  # `meta.json` as `supergraph`.
+  supergraph: ""
+  # -- Whether the `Supergraph` configures a metrics port. Recorded in `meta.json` as
+  # `metrics_enabled`.
+  metricsEnabled: false

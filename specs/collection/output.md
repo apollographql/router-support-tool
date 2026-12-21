@@ -82,7 +82,7 @@ Each file is that pod's raw `/metrics` response, in Prometheus text format. A po
 
 ## `router-resource-usage` layout
 
-Under `mode: job`, `router-resource-usage` is a `hostCollectors.run` collector (`specs/collection/base_spec.md` → Kubelet stats collection), so troubleshoot.sh nests its `outputDir` under `host-collectors/run-host/<collectorName>/`. Its `outputDir` is `nodes`:
+Under `mode: job` and `mode: operator`, `router-resource-usage` is a `hostCollectors.run` collector (`specs/collection/base_spec.md` → Kubelet stats collection), so troubleshoot.sh nests its `outputDir` under `host-collectors/run-host/<collectorName>/`. Its `outputDir` is `nodes`:
 
 ```
 host-collectors/run-host/

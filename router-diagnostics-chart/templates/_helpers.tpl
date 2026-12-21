@@ -1,4 +1,13 @@
 {{/*
+true when support-bundle runs in a Job's pod (mode: job or operator), empty under mode: local.
+*/}}
+{{- define "router-diagnostics-chart.runsInJob" -}}
+{{- if has .Values.mode (list "job" "operator") -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 mode: job's default pod annotations (disable Istio/Linkerd sidecar injection) — the
 single source of truth for both templates below, so the disabling values only ever
 need to be written in one place.

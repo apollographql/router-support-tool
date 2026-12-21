@@ -6,7 +6,7 @@
   "properties": {
     "global": {"type": "object"},
     "namespace": {"type": "string"},
-    "mode": {"type": "string", "enum": ["", "local", "job"]},
+    "mode": {"type": "string", "enum": ["", "local", "job", "operator"]},
     "selector": {"type": "string"},
     "configMapName": {"type": "string"},
     "metricsPort": {
@@ -97,6 +97,14 @@
             "existingSecret": {"type": "string"}
           }
         }
+      }
+    },
+    "operator": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "supergraph": {"type": "string"},
+        "metricsEnabled": {"type": "boolean"}
       }
     }
   }

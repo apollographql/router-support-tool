@@ -70,11 +70,14 @@ class SpecBuilder:
             return {}
         return value
 
-    def validate_and_add_port(self):
+    def validate_and_add_port_and_metrics_enabled(self):
         port = self.var("METRICS_PORT")
         if port:
             if re.fullmatch(r"[0-9]+", port) and 1 <= int(port) <= 65535:
                 self.values["metricsPort"] = port
+                # The Operator only passes a port when the Supergraph configures one.
+                # A port means metrics are enabled.
+                self.values["operator"]["metricsEnabled"] = True
             else:
                 self.add_error("METRICS_PORT", "Must be a port number from 1 to 65535.")
 
@@ -123,10 +126,11 @@ class SpecBuilder:
         self.errors = []
         self.storage = {}
         self.values = {
-            "mode": "job",
+            "mode": "operator",
             "namespace": self.required_value("NAMESPACE"),
             "selector": self.var("SELECTOR"),
             "logs": {"maxAge": self.var("LOGS_MAX_AGE"), "maxLines": ""},
+            "operator": {"supergraph": self.required_value("SUPERGRAPH"), "metricsEnabled": False},
             "job": {
                 "collectNodeMetrics": True,
                 "podAnnotations": self.json_object("POD_ANNOTATIONS"),
@@ -135,7 +139,7 @@ class SpecBuilder:
         }
 
         self.validate_and_add_max_log_lines()
-        self.validate_and_add_port()
+        self.validate_and_add_port_and_metrics_enabled()
         self.validate_and_add_storage()
 
         return self.values, self.errors

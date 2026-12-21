@@ -1,0 +1,88 @@
+# Asserts which fields meta.json carries in each mode (specs/collection/meta_json.md → Render-time facts).
+# Run with: mise run test-chart
+suite: meta.json fields
+templates:
+  - base-spec-configmap.yaml
+set:
+  namespace: ci-test
+tests:
+  - it: records the Supergraph and metrics_enabled in operator mode
+    set:
+      mode: operator
+      operator:
+        supergraph: my-supergraph
+        metricsEnabled: true
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"mode": "operator",'
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"supergraph": "my-supergraph",'
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"metrics_enabled": true,'
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"sidecar_injection_disabled": true,'
+
+  - it: records metrics_enabled false when the Supergraph configures no metrics port
+    set:
+      mode: operator
+      operator:
+        supergraph: my-supergraph
+        metricsEnabled: false
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"metrics_enabled": false,'
+
+  # inject: "true" turns Istio injection back on so injection is not disabled.
+  - it: records sidecar_injection_disabled false when the Operator passes an annotation that turns Istio injection on
+    set:
+      mode: operator
+      operator:
+        supergraph: my-supergraph
+      job:
+        podAnnotations:
+          sidecar.istio.io/inject: "true"
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"sidecar_injection_disabled": false,'
+
+  - it: fails to render in operator mode without operator.supergraph
+    set:
+      mode: operator
+    asserts:
+      - failedTemplate:
+          errorMessage: 'operator.supergraph is required for mode: operator'
+
+  - it: has neither supergraph nor metrics_enabled in job mode
+    set:
+      mode: job
+      operator:
+        supergraph: ignored
+        metricsEnabled: true
+      job:
+        image:
+          repository: ci-placeholder
+          tag: v0.0.0
+        storage:
+          provider: s3
+          bucket: ci-test
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"sidecar_injection_disabled": true,'
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"supergraph"|"metrics_enabled"'
+
+  - it: has neither supergraph, metrics_enabled nor sidecar_injection_disabled in local mode
+    set:
+      mode: local
+    asserts:
+      - notMatchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"supergraph"|"metrics_enabled"|"sidecar_injection_disabled"'
