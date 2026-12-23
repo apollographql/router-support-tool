@@ -17,6 +17,42 @@ from dataclasses import dataclass
 PREFIX = "ROUTER_DIAGNOSTICS_"
 CHART_DIR = "/opt/router-diagnostics-chart"
 
+# Every ROUTER_DIAGNOSTICS_* variable the script reads without the prefix.
+# These names are a stable contract with the Apollo Operator.
+# See specs/deployment/operator.md -> Environment variables.
+SUPPORTED_VARIABLES = frozenset({
+    "NAMESPACE",
+    "SELECTOR",
+    "SUPERGRAPH",
+    "METRICS_PORT",
+    "LOGS_MAX_AGE",
+    "LOGS_MAX_LINES",
+    "POD_ANNOTATIONS",
+    "STORAGE_PROVIDER",
+    "STORAGE_BUCKET",
+    "STORAGE_PREFIX",
+    "STORAGE_S3_REGION",
+    "STORAGE_S3_ENDPOINT",
+    "STORAGE_S3_FORCE_PATH_STYLE",
+    "STORAGE_GCS_PROJECT",
+    "STORAGE_URL_ENDPOINT",
+    "STORAGE_URL_METHOD",
+    "STORAGE_URL_HEADERS",
+})
+
+# Set by main() for collect-and-upload.sh, not passed by the Operator, so never reported as unrecognized.
+SPEC_FILE_VAR = PREFIX + "SPEC_FILE"
+
+
+def chart_version(chart_dir):
+    """The chart's version as helm reads it from Chart.yaml.
+    This is the same value meta.json records as the version."""
+    shown = subprocess.run(["helm", "show", "chart", chart_dir], stdout=subprocess.PIPE, text=True)
+    for line in shown.stdout.splitlines():
+        if line.startswith("version: "):
+            return line.removeprefix("version: ")
+    return "unknown"
+
 class SpecBuildError(Exception):
     """The spec could not be built. messages has one message for each problem."""
 
@@ -49,7 +85,21 @@ class SpecBuilder:
 
     def var(self, name):
         # Returns the env var corresponding to the given name.
+        if name not in SUPPORTED_VARIABLES:
+            raise KeyError(f"{PREFIX}{name} is not in SUPPORTED_VARIABLES")
         return self.env.get(PREFIX + name, "")
+
+    def unrecognized_variables(self):
+        """The names of the non-empty ROUTER_DIAGNOSTICS_* variables this script does not support.
+        Only names are returned. 
+        """
+        return [
+            name for name, value in self.env.items()
+            if name.startswith(PREFIX)
+            and value
+            and name != SPEC_FILE_VAR
+            and name[len(PREFIX):] not in SUPPORTED_VARIABLES
+        ]
 
     def required_value(self, name):
         value = self.var(name)
@@ -130,7 +180,11 @@ class SpecBuilder:
             "namespace": self.required_value("NAMESPACE"),
             "selector": self.var("SELECTOR"),
             "logs": {"maxAge": self.var("LOGS_MAX_AGE"), "maxLines": ""},
-            "operator": {"supergraph": self.required_value("SUPERGRAPH"), "metricsEnabled": False},
+            "operator": {
+                "supergraph": self.required_value("SUPERGRAPH"),
+                "metricsEnabled": False,
+                "unrecognizedVariables": self.unrecognized_variables(),
+            },
             "job": {
                 "collectNodeMetrics": True,
                 "podAnnotations": self.json_object("POD_ANNOTATIONS"),
@@ -214,6 +268,14 @@ def collect_args(values):
 def main(env=None, chart_dir=CHART_DIR):
     with tempfile.TemporaryDirectory() as work_dir:
         spec_builder = SpecBuilder(env, chart_dir, work_dir)
+
+        # We ignore unrecognized variables
+        unrecognized = spec_builder.unrecognized_variables()
+        if unrecognized:
+            version = chart_version(chart_dir)
+            for name in unrecognized:
+                print(f"{name} is not supported by this image (version {version}) and was ignored", file=sys.stderr)
+
         try:
             spec = spec_builder.build()
         except SpecBuildError as e:

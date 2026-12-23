@@ -36,6 +36,21 @@ missing or invalid variable fails the Job before anything is collected.
 | `ROUTER_DIAGNOSTICS_STORAGE_URL_METHOD` | No | `job.storage.url.method` | `PUT` (the default) or `POST`. |
 | `ROUTER_DIAGNOSTICS_STORAGE_URL_HEADERS` | No | `job.storage.url.headers` | JSON object of extra request headers. Headers mounted from a Secret at `/var/run/secrets/router-diagnostics-storage-headers` are sent too. |
 
+These names and their meanings are a stable contract between the Operator and the image (see
+`specs/deployment/operator.md` → Environment variables). Renaming or removing a variable, or adding a required one, is a
+breaking change. A new variable is optional and the Job behaves as it did before when it is unset.
+
+`render-and-collect` warns about every `ROUTER_DIAGNOSTICS_*` variable with a non-empty value that isn't in the table,
+for example, one an Operator newer than the image passes. It prints one line per variable to stderr:
+
+```
+ROUTER_DIAGNOSTICS_X is not supported by this image (version 2.1.0) and was ignored
+```
+
+The version is the image's copy of `router-diagnostics-chart`. The unknown variable names are recorded in `meta.json` as
+`unrecognized_variables`. Unknown variables are ignored and the Job still collects and uploads the bundle. A variable in the table that doesn't apply to
+the storage provider, such as `ROUTER_DIAGNOSTICS_STORAGE_GCS_PROJECT` with `s3`, is not reported.
+
 Storage credentials are not passed through these variables and are passed the same way as job mode: they come from the cloud CLIs'
 own environment (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`) or from the
 `router-diagnostics` ServiceAccount's IRSA or Workload Identity annotations.

@@ -133,3 +133,6 @@ operator:
   # -- Whether the `Supergraph` configures a metrics port. Recorded in `meta.json` as
   # `metrics_enabled`.
   metricsEnabled: false
+  # -- The names of the `ROUTER_DIAGNOSTICS_*` environment variables the Job didn't
+  # recognize set by the Job. Recorded in `meta.json` as `unrecognized_variables`.
+  unrecognizedVariables: []
