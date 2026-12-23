@@ -104,7 +104,8 @@
       "additionalProperties": false,
       "properties": {
         "supergraph": {"type": "string"},
-        "metricsEnabled": {"type": "boolean"}
+        "metricsEnabled": {"type": "boolean"},
+        "unrecognizedVariables": {"type": "array", "items": {"type": "string"}}
       }
     }
   }

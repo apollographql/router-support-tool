@@ -63,6 +63,7 @@ data:
                 {{- if eq .Values.mode "operator" }}
                 "supergraph": {{ required "operator.supergraph is required for mode: operator" .Values.operator.supergraph | toJson }},
                 "metrics_enabled": {{ .Values.operator.metricsEnabled | toJson }},
+                "unrecognized_variables": {{ .Values.operator.unrecognizedVariables | default list | toJson }},
                 {{- end }}
                 "troubleshoot_version": "0.134.3"
               }

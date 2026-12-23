@@ -27,6 +27,7 @@ We generate this content **before** collection runs. The consequence is the cent
 | `sidecar_injection_disabled` | Chart, `mode: job` and `mode: operator` only | Records that the Job ran outside the mesh.|
 | `supergraph` | Chart value, `mode: operator` only | The name of the `Supergraph` the Operator collected |
 | `metrics_enabled` | Chart value, `mode: operator` only | Whether the `Supergraph` configures a metrics port. |
+| `unrecognized_variables` | Chart value, `mode: operator` only | The names of the `ROUTER_DIAGNOSTICS_*` variables the Job did not recognize or an empty list. See`specs/deployment/operator.md` → Environment variables. |
 | `troubleshoot_version` | Spec | The pinned version from `specs/deployment/on-demand-collection.md` → troubleshoot.sh support-bundle version. Compared against `version.yaml` by whoever reads the bundle. |
 
 ### Multiple router releases in one namespace
@@ -47,7 +48,7 @@ Every field this file actually specifies, for a `mode: job` install:
 }
 ```
 
-A `mode: local` install omits `sidecar_injection_disabled` (it only applies to the Job path). A `mode: operator` bundle also has `supergraph` and `metrics_enabled`:
+A `mode: local` install omits `sidecar_injection_disabled` (it only applies to the Job path). A `mode: operator` bundle also has `supergraph`, `metrics_enabled` and `unrecognized_variables`:
 
 ```json
 {
@@ -57,6 +58,7 @@ A `mode: local` install omits `sidecar_injection_disabled` (it only applies to t
   "sidecar_injection_disabled": true,
   "supergraph": "my-supergraph",
   "metrics_enabled": true,
+  "unrecognized_variables": [],
   "troubleshoot_version": "0.134.3"
 }
 ```

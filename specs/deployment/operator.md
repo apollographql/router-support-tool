@@ -99,6 +99,18 @@ The Operator works out the values the base spec needs, the same ones a customer 
 | `mode` | `operator` |
 | `operator.supergraph` | The `Supergraph`'s `metadata.name` |
 | `operator.metricsEnabled` | `true` when `spec.networking.metricsPort` is set, otherwise `false` |
+| `operator.unrecognizedVariables` | Set by the Job, not the Operator. See [Environment variables](#environment-variables). |
+
+### Environment variables
+
+The `ROUTER_DIAGNOSTICS_*` variables are listed in `router-diagnostics-job-image/README.md`. Their names and meanings are a stable contract between the Operator and the Job image:
+
+- Renaming or removing a variable, or adding a required one, is a breaking change.
+- A new variable is optional, and when it is unset, the Job behaves as it did before the variable existed.
+
+The Job warns about every `ROUTER_DIAGNOSTICS_*` variable with a non-empty value that it does not recognize, for example, one an Operator newer than the image passes. It prints one warning per variable to stderr, naming the variable and the version of the image's chart and records the variable's name in `meta.json` as `unrecognized_variables`. The Job ignores the variable and still collects and uploads the bundle. A recognized variable that does not apply, such as an S3 setting when the storage provider is `gcs`, is not reported.
+
+The Operator sets `enableServiceLinks: false` on the Job's pod so Kubernetes does not inject `ROUTER_DIAGNOSTICS_*` variables for a Service whose name matches.
 
 ## Job image
 
@@ -116,6 +128,8 @@ diagnostics:
 ```
 
 The Operator creates the Job. The chart passes `diagnostics.jobImage` to the Operator in the same `apollo-operator-diagnostics-config` ConfigMap only when diagnostics is enabled and `jobImage` is set. An Operator whose diagnostics config omits it uses the `router-diagnostics-job-image` tag released with it.
+
+A `diagnostics.jobImage` override should be the Operator's default image version or newer. An older image ignores variables it does not recognize (see [Environment variables](#environment-variables)).
 
 ## Permissions
 
@@ -239,3 +253,5 @@ Below we outline the differences in the `meta.json` file found in a support bund
 - `meta.json` has a `supergraph` field whose value is the name of the `Supergraph` collected. This field will only be present in bundles collected with the Operator.
 
 - `meta.json` also contains a `metrics_enabled` field indicating whether the `Supergraph` configures a metrics port. This field will only be present in bundles collected with the Operator.
+
+- `meta.json` has an `unrecognized_variables` field listing the names of the `ROUTER_DIAGNOSTICS_*` variables the Job did not recognize (see [Environment variables](#environment-variables)). It is an empty list when there are none. This field will only be present in bundles collected with the Operator.

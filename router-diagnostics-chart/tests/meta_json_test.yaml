@@ -25,6 +25,22 @@ tests:
       - matchRegex:
           path: data["support-bundle-spec"]
           pattern: '"sidecar_injection_disabled": true,'
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"unrecognized_variables": \[\],'
+
+  - it: records the unrecognized variables the Job passes in operator mode
+    set:
+      mode: operator
+      operator:
+        supergraph: my-supergraph
+        unrecognizedVariables:
+          - ROUTER_DIAGNOSTICS_A
+          - ROUTER_DIAGNOSTICS_B
+    asserts:
+      - matchRegex:
+          path: data["support-bundle-spec"]
+          pattern: '"unrecognized_variables": \["ROUTER_DIAGNOSTICS_A","ROUTER_DIAGNOSTICS_B"\],'
 
   - it: records metrics_enabled false when the Supergraph configures no metrics port
     set:
@@ -58,12 +74,14 @@ tests:
       - failedTemplate:
           errorMessage: 'operator.supergraph is required for mode: operator'
 
-  - it: has neither supergraph nor metrics_enabled in job mode
+  - it: has neither supergraph, metrics_enabled nor unrecognized_variables in job mode
     set:
       mode: job
       operator:
         supergraph: ignored
         metricsEnabled: true
+        unrecognizedVariables:
+          - ROUTER_DIAGNOSTICS_IGNORED
       job:
         image:
           repository: ci-placeholder
@@ -77,12 +95,12 @@ tests:
           pattern: '"sidecar_injection_disabled": true,'
       - notMatchRegex:
           path: data["support-bundle-spec"]
-          pattern: '"supergraph"|"metrics_enabled"'
+          pattern: '"supergraph"|"metrics_enabled"|"unrecognized_variables"'
 
-  - it: has neither supergraph, metrics_enabled nor sidecar_injection_disabled in local mode
+  - it: has no supergraph, metrics_enabled, unrecognized_variables or sidecar_injection_disabled in local mode
     set:
       mode: local
     asserts:
       - notMatchRegex:
           path: data["support-bundle-spec"]
-          pattern: '"supergraph"|"metrics_enabled"|"sidecar_injection_disabled"'
+          pattern: '"supergraph"|"metrics_enabled"|"unrecognized_variables"|"sidecar_injection_disabled"'
